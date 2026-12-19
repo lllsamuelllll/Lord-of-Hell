@@ -25,7 +25,7 @@ import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../scu
 // locked sculpted hero style (sculpt-kit), with Lv 1–5 upgrades.
 // Convention: faces +Z. Character's RIGHT hand (sword) is at -X (viewer's left),
 // shield in the LEFT hand at +X (viewer's right), as in the concept art.
-const BLADE_READY = -0.62;
+const BLADE_READY = -1.05;
 
 export function createModel(tier = 1) {
   tier = Math.max(1, Math.min(5, Math.round(tier) || 1));
