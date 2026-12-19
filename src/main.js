@@ -195,7 +195,7 @@ const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
 function closeupZoom() {
   const aspect = window.innerWidth / window.innerHeight;
   // fit ~3.3 world units across and ~2.5 tall (goblin + plinth), on portrait iPhones too
-  return Math.max(1.2, Math.min(11.5 * aspect / 3.3, 11.5 / 2.5));
+  return Math.max(1.2, Math.min(11.5 * aspect / 2.45, 11.5 / 2.05));
 }
 
 function applyModeVisuals() {

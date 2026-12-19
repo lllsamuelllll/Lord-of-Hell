@@ -1,296 +1,254 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { VoxelPart, MAT } from '../voxel-kit.js';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js';
 
 // Option 3 — Goblin, "Scrappy Dungeon Fighter".
-// High-detail micro-voxel sculpt (~30 voxels tall) matching the concept sheet:
-// moss-green skin, heavy brow, hooked nose, sunken glowing amber eyes,
-// scowling mouth with two ivory lower fangs, big swept-back pointed ears,
-// tattered dark leather vest with shoulder strap, belt + brass buckle,
-// wrapped bracers, butcher cleaver (right) and reverse-grip dagger (left).
+// Clean, chunky, stylized low-poly sculpt with beveled forms (no micro-cube grid),
+// matching the overall look of the concept sheet.
+// Convention: character faces +Z. The character's RIGHT hand (cleaver) is at -X,
+// which appears on the viewer's left, as in the concept art.
 export function createModel(tier = 1) {
-  const s = 0.044;
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const SKIN = 0x5a6e36;
-  const SKIN_LIT = 0x6a8042;
-  const SKIN_DARK = 0x43542a;
-  const SKIN_DEEP = 0x323f1e;
-  const EAR_IN = 0x3b4922;
-  const SOCKET = 0x120e0a;
-  const MOUTH = 0x180d0b;
-  const FANG = 0xe9dfc2;
-  const CLAW = 0xcfc3a0;
-  const VEST = 0x3b2c24;
-  const VEST_LIT = 0x4a382c;
-  const VEST_DARK = 0x2a1f19;
-  const STRAP = 0x4d3a2a;
-  const BELT = 0x221812;
-  const BUCKLE = 0xb08a45;
-  const BUCKLE_IN = 0x3a2a16;
-  const WRAP = 0x3a2b22;
-  const WRAP_LIT = 0x4a382b;
-  const STEEL = 0x7d848c;
-  const STEEL_EDGE = 0xc9d1d8;
-  const STEEL_DARK = 0x4b5158;
-  const IRON = 0x5b6168;
-  const WOOD = 0x5a3b25;
-  const WOOD_DARK = 0x3f2818;
-
-  const inHull = (x, z, rx, rz) => (x * x) / (rx * rx) + (z * z) / (rz * rz) <= 1.0;
+  const M = {
+    skin: sculptMat(0x5d7136, SM.SKIN),
+    skinLit: sculptMat(0x6c8242, SM.SKIN),
+    skinDark: sculptMat(0x46572a, SM.SKIN),
+    earIn: sculptMat(0x3a4722, SM.SKIN),
+    socket: sculptMat(0x0f0b08, SM.SOCKET),
+    mouth: sculptMat(0x170b0a, SM.SOCKET),
+    glow: sculptMat(0xffb22a, SM.GLOW),
+    fang: sculptMat(0xece2c6, SM.BONE),
+    claw: sculptMat(0xd2c6a2, SM.BONE),
+    vest: sculptMat(0x3a2b22, SM.LEATHER),
+    vestLit: sculptMat(0x47352a, SM.LEATHER),
+    vestDark: sculptMat(0x2a1e18, SM.LEATHER),
+    strap: sculptMat(0x4e3a2a, SM.LEATHER),
+    stitch: sculptMat(0x7a6244, SM.CLOTH),
+    belt: sculptMat(0x211712, SM.LEATHER),
+    brass: sculptMat(0xc39a4a, SM.BRASS),
+    wrap: sculptMat(0x3a2b22, SM.LEATHER),
+    wrapLit: sculptMat(0x4c392b, SM.LEATHER),
+    steel: sculptMat(0x8a9199, SM.METAL),
+    edge: sculptMat(0xd6dde3, SM.METAL),
+    spine: sculptMat(0x3f444a, SM.DARK_METAL),
+    iron: sculptMat(0x666d75, SM.METAL),
+    hole: sculptMat(0x0c0a09, SM.SOCKET),
+    wood: sculptMat(0x5a3b25, SM.WOOD),
+    woodDark: sculptMat(0x3d2717, SM.WOOD),
+  };
 
   // ------------------------------------------------------------------ LEGS
   function makeLeg(side) {
-    const p = new VoxelPart(s);
-    const cx = side < 0 ? -3 : 3;
-    p.box(cx - 2, 2, -2, cx + 2, 7, 2, SKIN, MAT.SKIN);
-    // leather shin wraps with a lighter strap line
-    p.box(cx - 2, 3, -2, cx + 2, 4, 2, WRAP, MAT.LEATHER);
-    p.box(cx - 2, 4, 2, cx + 2, 4, 2, WRAP_LIT, MAT.LEATHER);
-    p.box(cx - 2, 2, -2, cx + 2, 2, 2, SKIN_DARK, MAT.SKIN);
-    // wide 3-toed foot resting on y = 0
-    p.box(cx - 2, 0, -2, cx + 2, 1, 3, SKIN, MAT.SKIN);
-    p.box(cx - 2, 0, 4, cx + 2, 0, 4, SKIN_DARK, MAT.SKIN);
-    for (const tx of [cx - 2, cx, cx + 2]) p.add(tx, 0, 5, CLAW, MAT.BONE);
-    p.add(cx + side * 3, 0, 2, SKIN_DARK, MAT.SKIN);
-    const g = p.build(cx, 8, 0);
-    g.position.set(cx * s, 8 * s, 0);
+    const g = new THREE.Group();           // pivot at hip
+    const cx = side * 0.13;
+    g.position.set(cx, 0.36, 0);
+    // shin
+    add(g, taperBox(0.19, 0.19, 0.17, 0.17, 0.30, M.skin), 0, -0.17, 0);
+    // leather shin wrap with a lighter strap
+    add(g, bevelBox(0.205, 0.10, 0.205, M.wrap, 0.012), 0, -0.20, 0);
+    add(g, bevelBox(0.212, 0.025, 0.212, M.wrapLit, 0.006), 0, -0.165, 0);
+    // wide foot
+    add(g, bevelBox(0.21, 0.075, 0.27, M.skin, 0.016), 0, -0.322, 0.035);
+    // three toes + claws
+    for (const tx of [-0.065, 0, 0.065]) {
+      add(g, bevelBox(0.058, 0.055, 0.08, M.skinDark, 0.012), tx, -0.332, 0.19);
+      add(g, cone(0.02, 0.05, M.claw, 4), tx, -0.335, 0.245, Math.PI / 2, 0, 0);
+    }
     return g;
   }
-  const leftLeg = makeLeg(-1);
-  const rightLeg = makeLeg(1);
+  const leftLeg = makeLeg(1);    // character's left = +X
+  const rightLeg = makeLeg(-1);
   body.add(leftLeg, rightLeg);
 
   // ----------------------------------------------------------------- TORSO
-  const tp = new VoxelPart(s);
-  tp.box(-5, 7, -3, 5, 8, 3, VEST_DARK, MAT.LEATHER);
-  // jagged torn bottom hem
-  for (const [hx, hz] of [[-5, 3], [-3, 3], [-1, 3], [2, 3], [4, 3], [-4, -3], [0, -3], [3, -3], [-5, 0], [5, 1]]) {
-    tp.add(hx, 6, hz, VEST_DARK, MAT.LEATHER);
-  }
-  tp.add(-2, 5, 3, VEST_DARK, MAT.LEATHER);
-  tp.add(3, 5, 3, VEST_DARK, MAT.LEATHER);
-  tp.add(-5, 5, -1, VEST_DARK, MAT.LEATHER);
-  tp.box(-5, 9, -3, 5, 16, 3, VEST, MAT.LEATHER);
-  tp.box(-6, 15, -3, 6, 17, 3, VEST, MAT.LEATHER);
-  tp.box(-5, 17, -2, 5, 17, 2, VEST_LIT, MAT.LEATHER);
-  tp.box(-3, 12, 3, 3, 15, 3, VEST_LIT, MAT.LEATHER);
-  // stitched diagonal shoulder strap
-  for (let i = 0; i <= 6; i++) {
-    const sx = -4 + i;
-    const sy = 16 - i;
-    tp.add(sx, sy, 4, STRAP, MAT.LEATHER);
-    tp.add(sx + 1, sy, 4, STRAP, MAT.LEATHER);
-  }
-  tp.add(-4, 17, 2, STRAP, MAT.LEATHER);
-  tp.add(-4, 17, 0, STRAP, MAT.LEATHER);
-  tp.add(-4, 17, -2, STRAP, MAT.LEATHER);
-  for (let i = 0; i <= 5; i++) tp.add(-4 + i, 16 - i, -4, STRAP, MAT.LEATHER);
-  // thick waist belt
-  tp.box(-6, 9, -4, 6, 10, 4, BELT, MAT.LEATHER);
-  // brass rectangular buckle with dark centre
-  tp.box(-2, 9, 5, 1, 10, 5, BUCKLE, MAT.GOLD);
-  tp.add(-1, 9, 5, BUCKLE_IN, MAT.LEATHER);
-  tp.add(0, 10, 5, BUCKLE_IN, MAT.LEATHER);
-  tp.box(-6, 8, 1, -6, 10, 3, VEST_LIT, MAT.LEATHER);
-  // neck
-  tp.box(-2, 18, -2, 2, 18, 2, SKIN_DARK, MAT.SKIN);
-  const torso = tp.build(0, 0, 0);
+  const torso = new THREE.Group();
   body.add(torso);
+  // hunched upper body
+  const chest = new THREE.Group();
+  chest.position.set(0, 0.36, 0);
+  chest.rotation.x = 0.06;
+  torso.add(chest);
+
+  // skirt / lower tunic with jagged torn flaps
+  add(chest, taperBox(0.46, 0.34, 0.42, 0.31, 0.16, M.vestDark), 0, -0.02, 0);
+  const flapXs = [-0.19, -0.095, 0, 0.095, 0.19];
+  flapXs.forEach((fx, i) => {
+    const len = i % 2 === 0 ? 0.11 : 0.075;
+    add(chest, bevelShape([[-0.042, 0], [0.042, 0], [0.0, -len]], 0.025, M.vestDark, 0.005), fx, -0.085, 0.165);
+  });
+  add(chest, bevelShape([[-0.04, 0], [0.04, 0], [0.01, -0.09]], 0.025, M.vestDark, 0.005), -0.12, -0.085, -0.165, 0, Math.PI, 0);
+  add(chest, bevelShape([[-0.04, 0], [0.04, 0], [-0.01, -0.1]], 0.025, M.vestDark, 0.005), 0.1, -0.085, -0.165, 0, Math.PI, 0);
+
+  // main vest body
+  add(chest, taperBox(0.42, 0.31, 0.50, 0.34, 0.36, M.vest), 0, 0.20, 0);
+  // shoulder mantle
+  add(chest, bevelBox(0.56, 0.10, 0.34, M.vestLit, 0.025), 0, 0.36, 0);
+  // chest panel
+  add(chest, bevelBox(0.26, 0.20, 0.02, M.vestLit, 0.006), 0, 0.22, 0.172);
+
+  // diagonal leather chest strap (front) + continuation over shoulder/back
+  add(chest, bevelBox(0.40, 0.055, 0.022, M.strap, 0.006), 0.0, 0.22, 0.184, 0, 0, -0.72);
+  for (let i = -3; i <= 3; i++) {
+    const t = i / 3;
+    add(chest, bevelBox(0.012, 0.05, 0.006, M.stitch, 0.002), t * 0.14, 0.22 + t * 0.12, 0.197, 0, 0, -0.72);
+  }
+  add(chest, bevelBox(0.06, 0.03, 0.36, M.strap, 0.006), -0.15, 0.415, 0);
+  add(chest, bevelBox(0.055, 0.34, 0.022, M.strap, 0.006), -0.02, 0.21, -0.178, 0, 0, -0.72);
+
+  // thick waist belt
+  add(chest, bevelBox(0.47, 0.085, 0.36, M.belt, 0.014), 0, 0.045, 0);
+  // brass rectangular buckle with dark centre
+  add(chest, bevelBox(0.12, 0.085, 0.03, M.brass, 0.007), 0, 0.045, 0.19);
+  add(chest, bevelBox(0.07, 0.042, 0.032, M.belt, 0.004), 0, 0.045, 0.192);
+  add(chest, bevelBox(0.012, 0.05, 0.036, M.brass, 0.003), 0.0, 0.045, 0.194);
+  // belt pouch on character's left hip (+X)
+  add(chest, bevelBox(0.09, 0.10, 0.07, M.vestLit, 0.012), 0.235, 0.02, 0.06);
+
+  // neck
+  add(chest, bevelBox(0.17, 0.08, 0.16, M.skinDark, 0.015), 0, 0.43, 0.01);
 
   // ------------------------------------------------------------------ HEAD
-  const hp = new VoxelPart(s);
-  for (let y = 19; y <= 29; y++) {
-    let rx = 6.2, rz = 5.2;
-    if (y === 19) { rx = 5.0; rz = 4.4; }
-    if (y === 20) { rx = 5.8; rz = 5.0; }
-    if (y === 28) { rx = 5.6; rz = 4.8; }
-    if (y === 29) { rx = 4.6; rz = 4.0; }
-    for (let x = -7; x <= 7; x++) {
-      for (let z = -6; z <= 6; z++) {
-        if (!inHull(x, z, rx, rz)) continue;
-        let col = SKIN;
-        if (y >= 28) col = SKIN_LIT;
-        if (z <= -4) col = SKIN_DARK;
-        hp.add(x, y, z, col, MAT.SKIN);
-      }
-    }
+  const head = new THREE.Group();
+  head.position.set(0, 0.80, 0.03);
+  head.rotation.x = 0.08; // slightly angled forward
+  body.add(head);
+
+  // chunky beveled skull, slightly wider at the top
+  add(head, taperBox(0.42, 0.38, 0.48, 0.42, 0.40, M.skin), 0, 0.20, 0);
+  // crown cap
+  add(head, bevelBox(0.40, 0.06, 0.35, M.skinLit, 0.02), 0, 0.41, -0.005);
+  // jaw block
+  add(head, taperBox(0.36, 0.34, 0.42, 0.38, 0.10, M.skinDark), 0, 0.03, 0.005);
+
+  const F = 0.205; // approx front face z at mid head
+  // bold overhanging brow ridge
+  add(head, bevelBox(0.46, 0.075, 0.10, M.skinDark, 0.016), 0, 0.315, F - 0.005, 0.12, 0, 0);
+  add(head, bevelBox(0.05, 0.06, 0.06, M.skinDark, 0.01), 0, 0.30, F + 0.035); // furrowed centre
+
+  // recessed dark eye sockets + large glowing amber eyes
+  for (const s of [-1, 1]) {
+    add(head, bevelBox(0.15, 0.115, 0.03, M.socket, 0.006), s * 0.115, 0.235, F + 0.004);
+    add(head, bevelBox(0.09, 0.075, 0.03, M.glow, 0.006), s * 0.115, 0.232, F + 0.018);
+    // heavy upper lid / brow shadow
+    add(head, bevelBox(0.16, 0.03, 0.05, M.skinDark, 0.006), s * 0.12, 0.292, F + 0.02, 0, 0, s * 0.12);
+    // cheek furrow
+    add(head, bevelBox(0.07, 0.09, 0.025, M.skinDark, 0.006), s * 0.175, 0.13, F - 0.005, 0, 0, s * 0.2);
   }
 
-  // Find the front-most z of the head at (x, y) so facial features always sit on the surface.
-  const frontZ = (x, y) => {
-    let best = -99;
-    for (const v of hp.voxels) if (v.x === x && v.y === y && v.z > best) best = v.z;
-    return best;
-  };
-  const paintFront = (x, y, col, opts, dz = 0) => {
-    const z = frontZ(x, y);
-    if (z > -99) hp.add(x, y, z + dz, col, opts);
-  };
-
-  // heavy overhanging brow ridge (protrudes one voxel)
-  for (let x = -5; x <= 5; x++) {
-    const z = frontZ(x, 26);
-    if (z > -99) { hp.add(x, 26, z + 1, SKIN_DARK, MAT.SKIN); }
-    const z2 = frontZ(x, 25);
-    if (z2 > -99 && Math.abs(x) >= 1) hp.add(x, 25, z2, SKIN_DARK, MAT.SKIN);
-  }
-  hp.add(-6, 26, frontZ(-6, 26) + 1, SKIN_DARK, MAT.SKIN);
-  hp.add(6, 26, frontZ(6, 26) + 1, SKIN_DARK, MAT.SKIN);
-  // furrowed brow notch
-  paintFront(0, 26, SKIN_DEEP, MAT.SKIN);
-  paintFront(0, 25, SKIN_DEEP, MAT.SKIN);
-
-  // sunken eye sockets: dark ring on the face, glowing amber 2x2 eyes inside
-  for (const side of [-1, 1]) {
-    const xa = side < 0 ? -5 : 2;
-    const xb = side < 0 ? -2 : 5;
-    for (let x = xa; x <= xb; x++) {
-      for (const y of [24, 25]) paintFront(x, y, SOCKET, MAT.EYE_PUPIL);
-    }
-    // shadow line under the brow
-    for (let x = xa; x <= xb; x++) paintFront(x, 25, SOCKET, MAT.EYE_PUPIL);
-  }
-  for (const side of [-1, 1]) {
-    const x0 = side < 0 ? -4 : 3;
-    for (const x of [x0, x0 + 1]) {
-      for (const y of [24, 25]) {
-        // eye sits flush with the socket surface (same cell, last write wins)
-        const z = frontZ(x, y);
-        hp.add(x, y, z, 0xffb629, MAT.GLOW_AMBER);
-      }
-    }
-  }
-  // keep the eye row readable: dark socket only at outer/inner edges
-  // (eyes already overwrite the centre cells)
-
-  // big hooked goblin nose between the eyes, projecting forward
-  for (const x of [-1, 0, 1]) {
-    const z = frontZ(x, 23);
-    hp.add(x, 24, z + 1, SKIN, MAT.SKIN);
-    hp.add(x, 23, z + 1, SKIN, MAT.SKIN);
-    hp.add(x, 23, z + 2, SKIN, MAT.SKIN);
-    hp.add(x, 22, z + 2, SKIN, MAT.SKIN);     // hook droops
-    hp.add(x, 22, z + 3, x === 0 ? SKIN_LIT : SKIN_DARK, MAT.SKIN);
-  }
-  paintFront(-2, 22, SKIN_DEEP, MAT.SKIN);    // nostrils
-  paintFront(2, 22, SKIN_DEEP, MAT.SKIN);
-
-  // furrowed cheeks
-  for (const x of [-5, -4, 4, 5]) { paintFront(x, 22, SKIN_DARK, MAT.SKIN); paintFront(x, 23, SKIN_DARK, MAT.SKIN); }
+  // sculpted hooked nose
+  add(head, taperBox(0.07, 0.06, 0.10, 0.08, 0.13, M.skin), 0, 0.19, F + 0.035, -0.25, 0, 0);
+  add(head, bevelBox(0.105, 0.065, 0.09, M.skin, 0.016), 0, 0.115, F + 0.075, 0.25, 0, 0); // hooked bulb
+  add(head, bevelBox(0.03, 0.025, 0.02, M.earIn, 0.004), -0.035, 0.10, F + 0.12);
+  add(head, bevelBox(0.03, 0.025, 0.02, M.earIn, 0.004), 0.035, 0.10, F + 0.12);
 
   // wide scowling mouth
-  for (let x = -4; x <= 4; x++) paintFront(x, 21, MOUTH, MAT.EYE_PUPIL);
-  for (let x = -3; x <= 3; x++) paintFront(x, 20, MOUTH, MAT.EYE_PUPIL);
-  paintFront(-4, 22, MOUTH, MAT.EYE_PUPIL);
-  paintFront(4, 22, MOUTH, MAT.EYE_PUPIL);
-  // two sharp ivory lower fangs rising from the lower jaw
-  for (const x of [-2, 2]) {
-    const z = frontZ(x, 20);
-    hp.add(x, 20, z + 1, FANG, MAT.BONE);
-    hp.add(x, 21, z + 1, FANG, MAT.BONE);
+  add(head, bevelShape([[-0.15, 0.02], [-0.11, -0.012], [0.11, -0.012], [0.15, 0.02], [0.12, 0.035], [-0.12, 0.035]], 0.02, M.mouth, 0.004), 0, 0.065, F + 0.004);
+  // two crisp ivory lower fangs
+  for (const s of [-1, 1]) {
+    add(head, cone(0.02, 0.065, M.fang, 4), s * 0.075, 0.078, F + 0.022, 0, Math.PI / 4, 0);
   }
   // chin
-  for (let x = -3; x <= 3; x++) paintFront(x, 19, Math.abs(x) <= 1 ? SKIN : SKIN_DARK, MAT.SKIN);
+  add(head, bevelBox(0.20, 0.045, 0.06, M.skin, 0.012), 0, 0.012, F - 0.02);
 
-  // large swept-back pointed ears (~7 voxels long), rising slightly toward the tip
-  function ear(side) {
-    const segs = [
-      // [xOut, y, zFront, zBack]
-      [6, 24, 1, -2], [6, 25, 1, -2],
-      [7, 25, 1, -2], [7, 26, 0, -2],
-      [8, 25, 0, -3], [8, 26, 0, -3],
-      [9, 26, -1, -3], [9, 27, -1, -3],
-      [10, 26, -1, -4], [10, 27, -2, -4],
-      [11, 27, -2, -4],
-      [12, 28, -3, -4],
-    ];
-    for (const [ox, y, zf, zb] of segs) {
-      for (let z = zb; z <= zf; z++) hp.add(side * ox, y, z, z === zf ? SKIN : SKIN_DARK, MAT.SKIN);
-    }
-    // darker olive inner-ear recess on the front face
-    for (const [ox, y, z] of [[7, 25, 1], [8, 25, 0], [8, 26, 0], [9, 26, -1], [10, 26, -1]]) {
-      hp.add(side * ox, y, z, EAR_IN, MAT.SKIN);
-    }
-    hp.add(side * 9, 27, -2, SKIN_LIT, MAT.SKIN);
-    hp.add(side * 11, 27, -3, SKIN_LIT, MAT.SKIN);
+  // swept-back pointed ears: long tapered blades pointing OUTWARD and slightly back
+  function ear(s) {
+    const e = new THREE.Group();
+    e.position.set(s * 0.21, 0.26, -0.02);
+    // outline drawn pointing outward (+X for s=+1, -X for s=-1), no mirroring scale
+    const outline = [[0, -0.08], [0.12, -0.06], [0.25, -0.025], [0.36, 0.03], [0.25, 0.06], [0.11, 0.08], [0, 0.085]]
+      .map(([x, y]) => [s * x, y]);
+    e.add(bevelShape(outline, 0.05, M.skin, 0.012));
+    const innerPts = [[0.035, -0.045], [0.13, -0.032], [0.25, 0.004], [0.13, 0.042], [0.035, 0.048]].map(([x, y]) => [s * x, y]);
+    const inner = bevelShape(innerPts, 0.012, M.earIn, 0.003);
+    inner.position.z = 0.026;
+    inner.castShadow = false;
+    e.add(inner);
+    e.rotation.z = s * 0.2;        // slight upward tilt toward the tip
+    e.rotation.y = -s * 0.38;      // sweep backward
+    head.add(e);
   }
   ear(-1);
   ear(1);
 
-  const head = hp.build(0, 18, 0);
-  head.position.set(0, 18 * s, 0);
-  body.add(head);
-
   // ------------------------------------------------------- ARMS & WEAPONS
-  // Arms hang forward and outward; weapons sit beside the body, in front of the hands.
-  function armBase(p, side) {
-    const X = (a, b) => side * a <= side * b ? [side * a, side * b] : [side * b, side * a];
-    let [x0, x1] = X(6, 8);
-    p.box(x0, 13, -2, x1, 17, 2, SKIN, MAT.SKIN);            // upper arm
-    [x0, x1] = X(8, 9);
-    p.box(x0, 15, -2, x1, 17, 2, SKIN_DARK, MAT.SKIN);       // shoulder
-    [x0, x1] = X(6, 8);
-    p.box(x0, 10, -1, x1, 12, 3, SKIN, MAT.SKIN);            // forearm
-    p.box(x0, 10, -2, x1, 12, 4, WRAP, MAT.LEATHER);         // wrapped bracer
-    p.box(x0, 12, 4, x1, 12, 4, WRAP_LIT, MAT.LEATHER);
-    p.box(x0, 8, 1, x1, 9, 4, SKIN, MAT.SKIN);               // clawed hand
+  function makeArm(side) {
+    // side = -1: character's right (cleaver), side = +1: character's left (dagger)
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.27, 0.70, 0.0);
+    pivot.rotation.z = side * 0.28;   // angled outward
+    pivot.rotation.x = -0.25;         // ready stance, hands forward
+    body.add(pivot);
+
+    // upper arm
+    add(pivot, taperBox(0.15, 0.15, 0.18, 0.18, 0.22, M.skin), 0, -0.10, 0);
+    // shoulder cap
+    add(pivot, bevelBox(0.19, 0.09, 0.19, M.skinDark, 0.02), side * 0.005, 0.0, 0);
+    // forearm
+    add(pivot, taperBox(0.14, 0.14, 0.15, 0.15, 0.18, M.skin), 0, -0.28, 0.0);
+    // wrapped bracer
+    add(pivot, bevelBox(0.165, 0.14, 0.165, M.wrap, 0.014), 0, -0.28, 0);
+    add(pivot, bevelBox(0.172, 0.025, 0.172, M.wrapLit, 0.006), 0, -0.225, 0);
+    add(pivot, bevelBox(0.172, 0.025, 0.172, M.wrapLit, 0.006), 0, -0.335, 0);
+    // chunky hand
+    add(pivot, bevelBox(0.15, 0.12, 0.15, M.skin, 0.022), 0, -0.41, 0.01);
+    for (const kx of [-0.045, 0, 0.045]) add(pivot, bevelBox(0.03, 0.03, 0.03, M.skinDark, 0.006), kx, -0.43, 0.085);
+    return pivot;
+  }
+  const rightArm = makeArm(-1);
+  const leftArm = makeArm(1);
+
+  // --- butcher cleaver in the right hand (-X): broad blade in the XY plane, held out to the side
+  {
+    const w = new THREE.Group();
+    w.position.set(0, -0.43, 0.02);
+    w.rotation.x = 0.25;            // counter the arm's forward tilt
+    w.rotation.z = 0.28;            // counter the arm's outward tilt
+    rightArm.add(w);
+    // grip + pommel, angled down-outward
+    const tilt = 0.55;              // blade droops toward the outside
+    add(w, bevelBox(0.15, 0.045, 0.045, M.wood, 0.008), -0.06, -0.035, 0, 0, 0, -tilt);
+    add(w, bevelBox(0.025, 0.055, 0.055, M.woodDark, 0.006), 0.02, 0.012, 0, 0, 0, -tilt);
+    // blade outline: extends along -X from the hand, rectangular cleaver, clipped outer-top corner
+    const outline = [
+      [0.0, -0.12], [-0.36, -0.19], [-0.40, -0.16], [-0.40, 0.09], [-0.34, 0.14], [0.0, 0.12],
+    ];
+    const hole = [];
+    const hx = -0.335, hy = -0.02, r = 0.022;
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; hole.push([hx + Math.cos(a) * r, hy + Math.sin(a) * r]); }
+    const bladeG = new THREE.Group();
+    bladeG.position.set(-0.12, -0.07, 0);
+    bladeG.rotation.z = -tilt;
+    w.add(bladeG);
+    bladeG.add(bevelShape(outline, 0.03, M.steel, 0.006, [hole]));
+    bladeG.add(bevelShape([[0.0, -0.12], [-0.36, -0.19], [-0.40, -0.16], [-0.395, -0.14], [-0.36, -0.162], [0.0, -0.095]], 0.036, M.edge, 0.004));
+    bladeG.add(bevelShape([[0.0, 0.095], [-0.34, 0.112], [-0.40, 0.065], [-0.40, 0.09], [-0.34, 0.14], [0.0, 0.12]], 0.036, M.spine, 0.004));
+    for (const sz of [-1, 1]) add(bladeG, bevelBox(0.034, 0.034, 0.004, M.hole, 0.001), hx, hy, sz * 0.0175);
   }
 
-  // Right arm (+x): heavy butcher cleaver, broad face toward the viewer, angled down
-  const rp = new VoxelPart(s);
-  armBase(rp, 1);
-  rp.add(6, 7, 4, CLAW, MAT.BONE);
-  rp.add(8, 7, 4, CLAW, MAT.BONE);
-  // wooden grip
-  rp.box(7, 7, 5, 7, 9, 6, WOOD, MAT.WOOD);
-  rp.add(7, 8, 6, WOOD_DARK, MAT.WOOD);
-  // blade: 2 voxels thick in x, broad in y/z, tip angled downward
-  for (let zi = 0; zi <= 8; zi++) {
-    const z = 7 + zi;
-    const drop = Math.floor(zi / 3);
-    const top = 10 - drop;
-    const bot = 4 - drop;
-    for (let y = bot; y <= top; y++) {
-      for (let x = 6; x <= 7; x++) {
-        let col = STEEL;
-        if (y === bot) col = STEEL_EDGE;
-        else if (y === bot + 1) col = 0xa3abb3;
-        if (y === top) col = STEEL_DARK;
-        if (zi === 8 && y === top) continue;  // clipped front-top corner of a cleaver
-        rp.add(x, y, z, col, MAT.METAL);
-      }
-    }
+  // --- jagged iron dagger in the left hand (+X), angled down and outward
+  {
+    const w = new THREE.Group();
+    w.position.set(0, -0.43, 0.02);
+    w.rotation.x = 0.25;
+    w.rotation.z = -0.28;
+    leftArm.add(w);
+    const tilt = 0.45;
+    add(w, bevelBox(0.04, 0.12, 0.04, M.woodDark, 0.007), -0.025, 0.05, 0, 0, 0, -tilt);   // grip
+    add(w, bevelBox(0.05, 0.028, 0.05, M.spine, 0.006), -0.05, 0.105, 0);               // pommel
+    add(w, bevelBox(0.035, 0.15, 0.045, M.spine, 0.006), 0.03, -0.015, 0, 0, 0, -tilt);  // crossguard
+    const outline = [
+      [0, 0.03], [0, -0.03], [0.08, -0.032], [0.10, -0.02], [0.13, -0.028],
+      [0.16, -0.014], [0.19, -0.02], [0.31, 0.0], [0.2, 0.022], [0.1, 0.032],
+    ];
+    const bladeG = new THREE.Group();
+    bladeG.position.set(0.04, -0.02, 0);
+    bladeG.rotation.z = -tilt;
+    w.add(bladeG);
+    bladeG.add(bevelShape(outline, 0.02, M.iron, 0.004));
+    bladeG.add(bevelShape([[0.19, -0.02], [0.31, 0.0], [0.2, 0.022], [0.19, 0.008]], 0.024, M.edge, 0.003));
   }
-  // hole near the tip
-  rp.add(6, 6, 13, 0x15110f, { ...MAT.METAL, noJitter: true });
-  rp.add(7, 6, 13, 0x15110f, { ...MAT.METAL, noJitter: true });
-  const rightArm = rp.build(7, 17, 0);
-  rightArm.position.set(7 * s, 17 * s, 0);
-  body.add(rightArm);
-
-  // Left arm (-x): jagged reverse-grip iron dagger pointing down/forward
-  const lp = new VoxelPart(s);
-  armBase(lp, -1);
-  lp.add(-6, 7, 4, CLAW, MAT.BONE);
-  lp.add(-8, 7, 4, CLAW, MAT.BONE);
-  lp.box(-7, 9, 4, -7, 11, 5, WOOD, MAT.WOOD);       // grip rising out of the fist
-  lp.add(-7, 12, 4, WOOD_DARK, MAT.WOOD);            // pommel
-  lp.box(-7, 7, 3, -7, 7, 7, STEEL_DARK, MAT.METAL); // crossguard
-  lp.add(-8, 7, 5, BUCKLE, MAT.GOLD);
-  const blade = [
-    [-7, 6, 5, IRON], [-7, 6, 6, IRON],
-    [-7, 5, 6, IRON], [-7, 5, 7, STEEL],
-    [-7, 4, 7, IRON], [-7, 4, 8, STEEL_EDGE],
-    [-7, 3, 8, STEEL], [-7, 3, 9, STEEL_EDGE],
-    [-7, 2, 9, STEEL_EDGE], [-7, 1, 10, STEEL_EDGE],
-    [-7, 5, 5, STEEL_DARK], [-7, 4, 6, STEEL_DARK], [-7, 3, 7, STEEL_DARK], [-7, 2, 8, STEEL_DARK],
-  ];
-  for (const [x, y, z, col] of blade) lp.add(x, y, z, col, MAT.METAL);
-  const leftArm = lp.build(-7, 17, 0);
-  leftArm.position.set(-7 * s, 17 * s, 0);
-  body.add(leftArm);
 
   return {
     name: 'Goblin',
@@ -298,34 +256,39 @@ export function createModel(tier = 1) {
     group: root,
     parts: { body, head, leftArm, rightArm, leftLeg, rightLeg },
     animate(state, t, dt) {
+      const armOut = 0.28;
       if (state === 'walk') {
-        const w = Math.sin(t * 10.5);
-        body.position.y = Math.abs(w) * 0.04;
-        body.rotation.set(0.1, 0, w * 0.04);
-        leftLeg.rotation.x = w * 0.6;
-        rightLeg.rotation.x = -w * 0.6;
-        leftArm.rotation.x = -0.2 - w * 0.45;
-        rightArm.rotation.x = -0.2 + w * 0.45;
-        head.rotation.set(0, 0, 0);
+        const w = Math.sin(t * 9.5);
+        body.position.y = Math.abs(w) * 0.035;
+        body.rotation.set(0.08, 0, w * 0.04);
+        leftLeg.rotation.x = w * 0.55;
+        rightLeg.rotation.x = -w * 0.55;
+        leftArm.rotation.x = -0.25 - w * 0.4;
+        rightArm.rotation.x = -0.25 + w * 0.4;
+        leftArm.rotation.z = armOut;
+        rightArm.rotation.z = -armOut;
+        head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        const cyc = (t * 2.2) % 1;
-        const swing = cyc < 0.35 ? -(cyc / 0.35) * 1.6 : -1.6 + ((cyc - 0.35) / 0.65) * 2.4;
-        body.rotation.set(cyc > 0.35 && cyc < 0.6 ? 0.18 : 0.04, swing * 0.18, 0);
+        const cyc = (t * 2.0) % 1;
+        const swing = cyc < 0.35 ? -(cyc / 0.35) * 1.7 : -1.7 + ((cyc - 0.35) / 0.65) * 2.3;
+        body.rotation.set(cyc > 0.35 && cyc < 0.6 ? 0.16 : 0.03, swing * 0.16, 0);
         body.position.y = 0;
-        rightArm.rotation.x = swing;
-        leftArm.rotation.x = -0.4 - swing * 0.35;
-        head.rotation.set(0.05, -swing * 0.1, 0);
+        rightArm.rotation.x = -0.25 + swing;
+        leftArm.rotation.x = -0.45 - swing * 0.3;
+        head.rotation.set(0.1, -swing * 0.1, 0);
         leftLeg.rotation.x = 0.1;
         rightLeg.rotation.x = -0.1;
       } else {
-        const b = Math.sin(t * 3.4);
-        body.position.y = b * 0.012;
-        body.rotation.set(0.03, 0, 0);
-        rightArm.rotation.x = -0.12 + b * 0.06;
-        leftArm.rotation.x = -0.12 - b * 0.06;
+        const b = Math.sin(t * 3.2);
+        body.position.y = b * 0.01;
+        body.rotation.set(0.02, 0, 0);
+        rightArm.rotation.x = -0.25 + b * 0.05;
+        leftArm.rotation.x = -0.25 - b * 0.05;
+        rightArm.rotation.z = -armOut + b * 0.02;
+        leftArm.rotation.z = armOut - b * 0.02;
         leftLeg.rotation.x = 0;
         rightLeg.rotation.x = 0;
-        head.rotation.set(0, Math.sin(t * 1.9) * 0.14, 0);
+        head.rotation.set(0.08, Math.sin(t * 1.8) * 0.14, 0);
       }
     },
   };
