@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=13';
+import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=13';
 
 export const TILE_SIZE = 1.6;
 export const GRID_SIZE = 7; // 7x7 dungeon room
@@ -70,7 +72,7 @@ export function buildDungeonRoom() {
   const half = Math.floor(GRID_SIZE / 2);
 
   // 1. Floor tiles — beveled dark slate slabs with subtle color variation & mortar seam
-  const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.07, 0.28, TILE_SIZE - 0.07);
+  const tileGeo = createChamferedBoxGeometry(1.0, 0.07); // beveled claimed tiles (scaled per instance)
   const subFloorGeo = new THREE.BoxGeometry(GRID_SIZE * TILE_SIZE + 0.8, 0.4, GRID_SIZE * TILE_SIZE + 0.8);
   const subFloorMat = new THREE.MeshStandardMaterial({ color: 0x16121b, roughness: 0.95, metalness: 0.05 });
   const subFloor = new THREE.Mesh(subFloorGeo, subFloorMat);
@@ -87,7 +89,7 @@ export function buildDungeonRoom() {
   tileInst.castShadow = false;
 
   const dummy = new THREE.Object3D();
-  const palette = [0x3b3544, 0x35303e, 0x413a4b, 0x322d3a, 0x3d3747];
+  const palette = [0x3a3450, 0x342f49, 0x403a58, 0x312c44, 0x3c3653]; // claimed = polished dark purple-slate
   let idx = 0;
   for (let gx = -half; gx <= half; gx++) {
     for (let gz = -half; gz <= half; gz++) {
@@ -95,7 +97,7 @@ export function buildDungeonRoom() {
       const yOff = ((h % 1) - 0.5) * 0.025;
       dummy.position.set(gx * TILE_SIZE, -0.14 + yOff, gz * TILE_SIZE);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
+      dummy.scale.set(TILE_SIZE - 0.07, 0.28, TILE_SIZE - 0.07);
       dummy.updateMatrix();
       tileInst.setMatrixAt(idx, dummy.matrix);
       const c = new THREE.Color(palette[Math.floor((h * 10) % palette.length)]);
@@ -110,11 +112,11 @@ export function buildDungeonRoom() {
   group.add(tileInst);
 
   // 2. Cutaway dungeon walls (North -Z and West -X so isometric camera always has clear sightlines)
-  const wallBlockGeo = new THREE.BoxGeometry(0.76, 0.52, 0.76);
+  const wallBlockGeo = createChamferedBoxGeometry(1.0, 0.09);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06, map: stoneSurf.map, normalMap: stoneSurf.normalMap, roughnessMap: stoneSurf.roughnessMap, envMapIntensity: 0.3 });
   wallMat.normalScale = new THREE.Vector2(0.7, 0.7);
   const wallPositions = [];
-  const wallPalette = [0x2a2433, 0x322b3d, 0x26202e, 0x383145];
+  const wallPalette = [0x2c2838, 0x353044, 0x26232f, 0x3b3550]; // dark slate-obsidian bricks
 
   const edgeCoord = (half + 0.75) * TILE_SIZE;
   const span = GRID_SIZE * 2 + 2;
@@ -137,7 +139,8 @@ export function buildDungeonRoom() {
   wallPositions.forEach((p, i) => {
     const h = Math.abs(Math.sin(i * 12.7 + p.y * 7.3) * 1000);
     dummy.position.set(p.x, p.y, p.z);
-    dummy.scale.set(1, 1, 1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.76, 0.52, 0.76);
     dummy.updateMatrix();
     wallInst.setMatrixAt(i, dummy.matrix);
     wallInst.setColorAt(i, new THREE.Color(wallPalette[Math.floor(h) % wallPalette.length]));
@@ -145,6 +148,20 @@ export function buildDungeonRoom() {
   wallInst.instanceMatrix.needsUpdate = true;
   wallInst.instanceColor.needsUpdate = true;
   group.add(wallInst);
+
+  // metallic trim caps along the top of both walls
+  {
+    const capGeo = createChamferedBoxGeometry(1.0, 0.12);
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x4a4a58, roughness: 0.38, metalness: 0.7, envMapIntensity: 1.1 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc49a48, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.4 });
+    const topY = 0.26 + 3 * 0.54 + 0.26;
+    const len = span * 0.8 + 0.1;
+    const mk = (w, h, d, m, x, y, z) => { const c = new THREE.Mesh(capGeo, m); c.scale.set(w, h, d); c.position.set(x, y, z); c.castShadow = true; c.receiveShadow = true; group.add(c); };
+    mk(len, 0.14, 0.92, capMat, 0, topY + 0.07, -edgeCoord);
+    mk(len, 0.04, 0.95, brassMat, 0, topY + 0.16, -edgeCoord);
+    mk(0.92, 0.14, len, capMat, -edgeCoord, topY + 0.07, 0);
+    mk(0.95, 0.04, len, brassMat, -edgeCoord, topY + 0.16, 0);
+  }
 
   // 3. Two solid Den Pillars (with carved stone plinth + capital + glowing rune band)
   const pillarBaseMat = new THREE.MeshStandardMaterial({ color: 0x3a3346, roughness: 0.85, metalness: 0.1 });
@@ -210,7 +227,11 @@ export function buildDungeonRoom() {
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.14), ironMat);
     tGroup.add(bracket);
 
-    const flame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), flameMat);
+    const cup = new THREE.Mesh(createChamferedBoxGeometry(1.0, 0.1), ironMat);
+    cup.scale.set(0.26, 0.14, 0.26);
+    cup.position.y = 0.24;
+    tGroup.add(cup);
+    const flame = makeFlame(0.85);
     flame.position.y = 0.3;
     tGroup.add(flame);
 
@@ -242,16 +263,86 @@ export function buildDungeonRoom() {
   }
   group.add(goldGroup);
 
+  // 6. Batch 2 (?v=13): upgraded dungeon landmarks & terrain in the room
+  const animated = [];
+  // Dungeon Heart — back-left corner
+  const heart = createDungeonHeart();
+  heart.group.position.set(-3.3, 0, -3.4);
+  heart.group.scale.setScalar(0.82);
+  group.add(heart.group);
+  animated.push(heart.update);
+  // Creature Portal — set into the north wall, right of centre
+  const portal = createCreaturePortal();
+  portal.group.position.set(3.4, 0, -edgeCoord + 0.62);
+  portal.group.scale.setScalar(0.8);
+  group.add(portal.group);
+  animated.push(portal.update);
+  // Undug volcanic lava-crack rock border along the open south & east edges
+  const edgeOut = (half + 1.05) * TILE_SIZE;
+  for (let i = -3; i <= 3; i++) {
+    if (i === -1 || i === 2) continue;
+    const a = createLavaRock(1.45); a.position.set(i * 1.6, -0.06, edgeOut); a.rotation.y = i * 0.7; group.add(a); animated.push(a.userData.update);
+    const b = createLavaRock(1.45); b.position.set(edgeOut, -0.06, i * 1.6); b.rotation.y = i * 0.9 + 0.4; group.add(b); animated.push(b.userData.update);
+  }
+  // Gold-vein rock: front-left corner + east edge back
+  const gv1 = createGoldVeinRock(1.5); gv1.position.set(-3 * 1.6, -0.06, edgeOut); gv1.rotation.y = 0.3; group.add(gv1);
+  const gv2 = createGoldVeinRock(1.4); gv2.position.set(edgeOut, -0.06, -3 * 1.6 + 0.2); gv2.rotation.y = -0.5; group.add(gv2);
+  // Dug (rough earthen) floor patch near the front-right, showing dug vs claimed tiles
+  {
+    const dugMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, metalness: 0.0 });
+    const dugGeo = createChamferedBoxGeometry(1.0, 0.05);
+    const spots = [[2, 3], [3, 3], [3, 2]];
+    const dug = new THREE.InstancedMesh(dugGeo, dugMat, spots.length);
+    dug.receiveShadow = true;
+    spots.forEach(([gx, gz], i) => {
+      dummy.position.set(gx * TILE_SIZE, -0.05, gz * TILE_SIZE);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(TILE_SIZE - 0.05, 0.14, TILE_SIZE - 0.05);
+      dummy.updateMatrix();
+      dug.setMatrixAt(i, dummy.matrix);
+      dug.setColorAt(i, new THREE.Color(i % 2 ? 0x4a372c : 0x3a2b24));
+    });
+    group.add(dug);
+    const rubGeo = createChamferedBoxGeometry(1.0, 0.12);
+    const rubMats = [new THREE.MeshStandardMaterial({ color: 0x3a3032, roughness: 0.95 }), new THREE.MeshStandardMaterial({ color: 0x4a372c, roughness: 0.95 })];
+    for (let i = 0; i < 9; i++) {
+      const [gx, gz] = spots[i % 3];
+      const rb = new THREE.Mesh(rubGeo, rubMats[i % 2]);
+      const sz = 0.14 + ((i * 37) % 10) / 70;
+      rb.scale.set(sz, sz * 0.6, sz);
+      rb.position.set(gx * TILE_SIZE + (((i * 53) % 100) / 100 - 0.5) * 1.1, 0.05, gz * TILE_SIZE + (((i * 29) % 100) / 100 - 0.5) * 1.1);
+      rb.rotation.set(0.1 * i, i * 0.8, 0.05 * i);
+      rb.castShadow = true;
+      group.add(rb);
+    }
+  }
+  // Floor braziers: front-left and right side
+  for (const [bx, bz] of [[-4.3, 3.9], [4.4, 0.6]]) {
+    const b = createBrazier(0.9);
+    b.group.position.set(bx, 0, bz);
+    group.add(b.group);
+    animated.push(b.update);
+  }
+  // Wall torch on the west wall (in addition to the existing torches)
+  {
+    const wt = createWallTorch(1.0);
+    wt.position.set(-edgeCoord + 0.45, 1.35, -1.2);
+    wt.rotation.y = Math.PI / 2;
+    group.add(wt);
+    animated.push(wt.userData.update);
+  }
+
   return {
     group,
     pillars: pillarMeshes,
     torches,
+    animated,
     update(t) {
+      for (const u of animated) u(t);
       for (const tr of torches) {
         const flick = Math.sin(t * 9.5 + tr.phase) * 1.4 + Math.sin(t * 17.3 + tr.phase) * 0.8;
         tr.light.intensity = tr.baseIntensity + flick;
-        const sc = 0.92 + Math.sin(t * 14 + tr.phase) * 0.12;
-        tr.flame.scale.set(sc, 0.9 + Math.cos(t * 11 + tr.phase) * 0.18, sc);
+        tr.flame.userData.update(t + tr.phase);
       }
     },
   };

@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=12';
 import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=12';
 
-// Enemy Hero — Marshal: towering boss commander, dark steel + gold, two-handed warhammer.
+// Enemy Hero — Marshal: towering boss commander, dark steel + gold, warhammer held upright at his right side.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand at -X, left hand at +X.
 export function createModel() {
   const root = new THREE.Group();
@@ -134,23 +134,21 @@ export function createModel() {
   const L = makeArm(1);
   const rightArm = R.pivot, leftArm = L.pivot;
 
-  // Two-handed ready pose: both arms angled inward/forward so the fists meet on a
-  // vertical haft in front of the body.
-  const RX = -0.75;
-  const RZ_IN = 0.42;
-  rightArm.rotation.set(RX, 0, RZ_IN - SH_RZ);
-  leftArm.rotation.set(RX, 0, -RZ_IN + SH_RZ);
+  // ?v=13 pose: warhammer held upright in the RIGHT armoured fist at his right side,
+  // tilted ~10 deg outward so the head sits clear beside the right pauldron; face,
+  // greathelm and glowing chest emblem stay fully visible. Left arm hangs at his side.
+  const RX = -0.12;          // right arm nearly down, slightly forward
+  const RZ_OUT = -0.16;      // right arm angled a little away from the body
+  const LX = -0.06;          // left arm lowered
+  const LZ_OUT = 0.10;
+  rightArm.rotation.set(RX, 0, RZ_OUT);
+  leftArm.rotation.set(LX, 0, LZ_OUT);
 
-  // haft parented to the right hand, upright
   const hammer = new THREE.Group();
   R.hand.add(hammer);
-  uprightFrame(hammer, [[RX, 0, RZ_IN - SH_RZ]]);
-  // measure where the left hand is, and centre the haft between the two hands
-  root.updateMatrixWorld(true);
-  const rp = R.hand.getWorldPosition(new THREE.Vector3());
-  const lp = L.hand.getWorldPosition(new THREE.Vector3());
-  const mid = rp.clone().add(lp).multiplyScalar(0.5);
-  hammer.position.copy(R.hand.worldToLocal(mid.clone()));
+  uprightFrame(hammer);
+  hammer.rotateZ(0.17); // ~10 deg outward (top toward -X, away from the shoulder)
+  hammer.position.set(0, -0.02, 0);
   // haft
   add(hammer, bevelBox(0.05, 1.05, 0.05, M.leather, 0.008), 0, 0.22, 0);
   for (let y = -0.22; y <= 0.62; y += 0.07) add(hammer, bevelBox(0.056, 0.014, 0.056, M.goldDark, 0.003), 0, y, 0);
@@ -168,20 +166,17 @@ export function createModel() {
     halo.position.set(0, 0.80, 0.0);
     hammer.add(halo);
   }
-  // closed armoured fists on the haft: right hand lower, left hand higher
-  const mkFist = (worldPos) => {
-    const f = new THREE.Group();
-    hammer.add(f);
-    f.position.copy(hammer.worldToLocal(worldPos.clone()));
-    f.position.x = 0; f.position.z = 0;
-    closedFist(f, M.darkDeep, M.dark, M.darkDeep, 1.15);
-    return f;
-  };
-  mkFist(rp);
-  const lf = mkFist(lp);
-  lf.rotation.y = Math.PI; // mirror the left fist so its palm sits behind the haft from the other side
+  // closed armoured right fist wrapped on the haft
+  closedFist(hammer, M.darkDeep, M.dark, M.darkDeep, 1.15);
+  // left armoured fist, clenched at his left side
+  {
+    const lf = new THREE.Group();
+    L.hand.add(lf);
+    uprightFrame(lf);
+    closedFist(lf, M.darkDeep, M.dark, M.darkDeep, 1.15);
+    lf.rotation.y = Math.PI;
+  }
 
- 
   root.scale.setScalar(1.12);
 
   return {
@@ -197,8 +192,8 @@ export function createModel() {
         body.rotation.set(0.03, 0, w * 0.03);
         leftLeg.rotation.x = w * 0.42;
         rightLeg.rotation.x = -w * 0.42;
-        rightArm.rotation.set(RX + w * 0.06, 0, RZ_IN - SH_RZ);
-        leftArm.rotation.set(RX - w * 0.06, 0, -RZ_IN + SH_RZ);
+        rightArm.rotation.set(RX + w * 0.06, 0, RZ_OUT);
+        leftArm.rotation.set(LX - w * 0.3, 0, LZ_OUT);
         head.rotation.set(0, 0, 0);
         cape.rotation.x = 0.10 + Math.abs(w) * 0.06;
       } else if (state === 'attack') {
@@ -212,8 +207,9 @@ export function createModel() {
         else { const k = ease((cyc - 0.70) / 0.30); swing = 1.3 - k * 1.3; lean = 0.32 - k * 0.32; }
         body.position.y = 0;
         body.rotation.set(lean, 0, 0);
-        rightArm.rotation.set(RX + swing, 0, RZ_IN - SH_RZ);
-        leftArm.rotation.set(RX + swing, 0, -RZ_IN + SH_RZ);
+        // swing the right arm (and hammer) up overhead and down forward; left arm braces
+        rightArm.rotation.set(RX + swing, 0, RZ_OUT * (1 - Math.min(1, Math.abs(swing) / 1.2)));
+        leftArm.rotation.set(LX - swing * 0.18, 0, LZ_OUT);
         leftLeg.rotation.x = 0.1;
         rightLeg.rotation.x = -0.1;
         head.rotation.set(lean * 0.3, 0, 0);
@@ -221,8 +217,8 @@ export function createModel() {
         const b = Math.sin(t * 1.8);
         body.position.y = b * 0.006;
         body.rotation.set(0.0, 0, 0);
-        rightArm.rotation.set(RX + b * 0.025, 0, RZ_IN - SH_RZ);
-        leftArm.rotation.set(RX + b * 0.025, 0, -RZ_IN + SH_RZ);
+        rightArm.rotation.set(RX + b * 0.025, 0, RZ_OUT);
+        leftArm.rotation.set(LX + b * 0.02, 0, LZ_OUT);
         leftLeg.rotation.x = 0;
         rightLeg.rotation.x = 0;
         head.rotation.set(0, Math.sin(t * 0.7) * 0.08, 0);

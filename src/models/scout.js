@@ -151,14 +151,26 @@ export function createModel() {
   bow.position.set(0, -0.02, 0.0);
   add(bow, bevelBox(0.05, 0.12, 0.05, M.woodDark, 0.008), 0, 0, 0);
   add(bow, bevelBox(0.056, 0.09, 0.045, M.leatherDark, 0.006), 0, 0, 0);
-  const limb = (dir) => {
-    add(bow, bevelBox(0.04, 0.20, 0.035, M.wood, 0.007), 0, dir * 0.15, 0.012, dir * -0.18, 0, 0);
-    add(bow, bevelBox(0.036, 0.16, 0.03, M.woodLit, 0.006), 0, dir * 0.31, 0.06, dir * -0.45, 0, 0);
-    add(bow, bevelBox(0.032, 0.10, 0.028, M.woodDark, 0.006), 0, dir * 0.42, 0.075, dir * 0.55, 0, 0);
-    add(bow, bevelBox(0.038, 0.03, 0.034, M.brass, 0.004), 0, dir * 0.455, 0.045);
-  };
-  limb(1); limb(-1);
-  const tipY = 0.455, strZ = -0.03;
+  // Continuous recurve bow: one solid bevelled silhouette (riser -> limbs -> recurved tips),
+  // extruded across the bow width, with the bowstring tied directly to both limb tips.
+  const bowProfile = [
+    [-0.030, -0.470], [ 0.012, -0.440], [ 0.052, -0.385], [ 0.082, -0.315], [ 0.086, -0.240],
+    [ 0.060, -0.165], [ 0.034, -0.095], [ 0.028, -0.060],
+    [ 0.028,  0.060], [ 0.034,  0.095], [ 0.060,  0.165], [ 0.086,  0.240], [ 0.082,  0.315],
+    [ 0.052,  0.385], [ 0.012,  0.440], [-0.030,  0.470],
+    [-0.058,  0.452], [-0.020,  0.420], [ 0.020,  0.370], [ 0.048,  0.305], [ 0.050,  0.240],
+    [ 0.026,  0.170], [ 0.000,  0.100], [-0.008,  0.060],
+    [-0.008, -0.060], [ 0.000, -0.100], [ 0.026, -0.170], [ 0.050, -0.240], [ 0.048, -0.305],
+    [ 0.020, -0.370], [-0.020, -0.420], [-0.058, -0.452],
+  ];
+  {
+    const bowMesh = bevelShape(bowProfile, 0.036, M.wood, 0.005);
+    bowMesh.rotation.y = -Math.PI / 2; // profile x -> bow depth z, extrusion -> bow width x
+    bow.add(bowMesh);
+  }
+  // brass nock caps on the limb tips
+  [1, -1].forEach((dir) => add(bow, bevelBox(0.042, 0.03, 0.034, M.brass, 0.004), 0, dir * 0.458, -0.044));
+  const tipY = 0.458, strZ = -0.044;
   add(bow, bevelBox(0.008, tipY * 2, 0.008, M.string, 0.002), 0, 0, strZ);
   const arrow = new THREE.Group();
   bow.add(arrow);

@@ -1,17 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildDungeonRoom } from './dungeon-room.js?v=12';
-import { createModel as createGnasher } from './models/gnasher.js?v=12';
-import { createModel as createGoblin } from './models/goblin.js?v=12';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=12';
-import { createModel as createSkeleton } from './models/skeleton.js?v=12';
-import { createModel as createCaveLizard } from './models/cave-lizard.js?v=12';
-import { createModel as createNib } from './models/nib.js?v=12';
-import { createModel as createWisp } from './models/wisp.js?v=12';
-import { createModel as createWarlock } from './models/warlock.js?v=12';
-import { buildEnvironment } from './environment.js?v=12';
-import { createModel as createScout } from './models/scout.js?v=12';
-import { createModel as createKnight } from './models/knight.js?v=12';
-import { createModel as createMarshal } from './models/marshal.js?v=12';
+import { buildDungeonRoom } from './dungeon-room.js?v=13';
+import { createModel as createGnasher } from './models/gnasher.js?v=13';
+import { createModel as createGoblin } from './models/goblin.js?v=13';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=13';
+import { createModel as createSkeleton } from './models/skeleton.js?v=13';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=13';
+import { createModel as createNib } from './models/nib.js?v=13';
+import { createModel as createWisp } from './models/wisp.js?v=13';
+import { createModel as createWarlock } from './models/warlock.js?v=13';
+import { buildEnvironment } from './environment.js?v=13';
+import { createModel as createScout } from './models/scout.js?v=13';
+import { createModel as createKnight } from './models/knight.js?v=13';
+import { createModel as createMarshal } from './models/marshal.js?v=13';
+import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=13';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -129,7 +130,7 @@ buildUnits();
 
 // Mode: 'lineup' | 'patrol' | 'attack'
 const viewParam = new URLSearchParams(location.search).get('view');
-const VIEW_MODES = { skeleton: 'skeleton', goblin: 'closeup', lizard: 'lizard', gnasher: 'gnasher', nib: 'nib', wisp: 'wisp', warlock: 'warlock', room: 'lineup', patrol: 'patrol', attack: 'attack', scout: 'scout', knight: 'knight', marshal: 'marshal' };
+const VIEW_MODES = { skeleton: 'skeleton', goblin: 'closeup', lizard: 'lizard', gnasher: 'gnasher', nib: 'nib', wisp: 'wisp', warlock: 'warlock', room: 'lineup', patrol: 'patrol', attack: 'attack', scout: 'scout', knight: 'knight', marshal: 'marshal', heart: 'heart', portal: 'portal', herogate: 'herogate', terrain: 'terrain' };
 let mode = VIEW_MODES[viewParam] || 'skeleton'; // default: Skeleton Close-Up (PS2/PSP prototype)
 
 // Resize handling
@@ -231,15 +232,22 @@ let gnasher = units.find((u) => u.name === 'Gnasher');
 let skeleton = units.find((u) => u.name === 'Skeleton');
 let nib, wisp, warlock;
 const HERO_MODES = ['scout', 'knight', 'marshal'];
-const CLOSE_MODES = ['closeup', 'lizard', 'gnasher', 'skeleton', 'nib', 'wisp', 'warlock', ...HERO_MODES];
-const isHero = () => HERO_MODES.includes(mode);
+const WORLD_MODES = ['heart', 'portal', 'herogate', 'terrain'];
+const isWorld = () => WORLD_MODES.includes(mode);
+const worldUnits = {};
+{
+  const mk = { heart: createDungeonHeart, portal: createCreaturePortal, herogate: createHeroPortal, terrain: createTerrainShowcase };
+  for (const k of WORLD_MODES) { const w = mk[k](); w.group.visible = false; w.pos = new THREE.Vector3(); scene.add(w.group); worldUnits[k] = w; }
+}
+const CLOSE_MODES = ['closeup', 'lizard', 'gnasher', 'skeleton', 'nib', 'wisp', 'warlock', ...HERO_MODES, ...WORLD_MODES];
+const isHero = () => HERO_MODES.includes(mode) || WORLD_MODES.includes(mode);
 const isClose = () => CLOSE_MODES.includes(mode);
-const CLOSE_NAME = { closeup: 'Goblin', lizard: 'Cave Lizard', gnasher: 'Gnasher', skeleton: 'Skeleton', nib: 'Nib', wisp: 'Wisp', warlock: 'Warlock', scout: 'Scout', knight: 'Knight', marshal: 'Marshal' };
-const CLOSE_YAW = { closeup: 0.2, lizard: -0.35, gnasher: 0.25, skeleton: 0.3, nib: 0.3, wisp: 0.2, warlock: 0.25, scout: 0.35, knight: 0.3, marshal: 0.3 };
-const CLOSE_ZOOM = { closeup: 1.0, lizard: 0.80, gnasher: 0.92, skeleton: 0.95, nib: 1.12, wisp: 1.05, warlock: 0.86, scout: 0.92, knight: 0.84, marshal: 0.66 };
-const CLOSE_LOOK = { closeup: [0.66, 0], lizard: [0.50, -0.05], gnasher: [0.78, 0], skeleton: [0.7, 0], nib: [0.55, 0], wisp: [0.62, 0], warlock: [0.82, 0], scout: [0.72, 0], knight: [0.76, 0], marshal: [0.95, 0] };
-const CLOSE_SUB = { closeup: 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D', lizard: 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D', gnasher: 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D', skeleton: 'Skeleton Close-Up — Option 1 · Sculpted Low-Poly 3D', nib: 'Nib Close-Up — Imp Worker · Sculpted Low-Poly 3D', wisp: 'Wisp Close-Up — Floating Spirit · Sculpted Low-Poly 3D', warlock: 'Warlock Close-Up — Dark Caster · Sculpted Low-Poly 3D', scout: 'Hero Scout — Nimble Hooded Raider · Enemy Hero', knight: 'Hero Knight — Armored Crusader · Enemy Hero', marshal: 'Hero Marshal — Boss Commander · Enemy Hero' };
-const closeUnit = () => units.find((u) => u.name === (CLOSE_NAME[mode] || 'Goblin')) || heroUnits.find((u) => u.name === CLOSE_NAME[mode]) || goblin;
+const CLOSE_NAME = { closeup: 'Goblin', lizard: 'Cave Lizard', gnasher: 'Gnasher', skeleton: 'Skeleton', nib: 'Nib', wisp: 'Wisp', warlock: 'Warlock', scout: 'Scout', knight: 'Knight', marshal: 'Marshal', heart: 'Dungeon Heart', portal: 'Creature Portal', herogate: 'Hero Gate', terrain: 'Dungeon Terrain' };
+const CLOSE_YAW = { closeup: 0.2, lizard: -0.35, gnasher: 0.25, skeleton: 0.3, nib: 0.3, wisp: 0.2, warlock: 0.25, scout: 0.35, knight: 0.3, marshal: 0.3, heart: 0.3, portal: 0.25, herogate: 0.25, terrain: 0.2 };
+const CLOSE_ZOOM = { closeup: 1.0, lizard: 0.80, gnasher: 0.92, skeleton: 0.95, nib: 1.12, wisp: 1.05, warlock: 0.86, scout: 0.92, knight: 0.84, marshal: 0.66, heart: 0.60, portal: 0.45, herogate: 0.45, terrain: 0.31 };
+const CLOSE_LOOK = { closeup: [0.66, 0], lizard: [0.50, -0.05], gnasher: [0.78, 0], skeleton: [0.7, 0], nib: [0.55, 0], wisp: [0.62, 0], warlock: [0.82, 0], scout: [0.72, 0], knight: [0.76, 0], marshal: [0.95, 0], heart: [1.75, 0], portal: [2.05, 0], herogate: [2.05, 0], terrain: [0.55, 0] };
+const CLOSE_SUB = { closeup: 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D', lizard: 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D', gnasher: 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D', skeleton: 'Skeleton Close-Up — Option 1 · Sculpted Low-Poly 3D', nib: 'Nib Close-Up — Imp Worker · Sculpted Low-Poly 3D', wisp: 'Wisp Close-Up — Floating Spirit · Sculpted Low-Poly 3D', warlock: 'Warlock Close-Up — Dark Caster · Sculpted Low-Poly 3D', scout: 'Hero Scout — Nimble Hooded Raider · Enemy Hero', heart: 'Dungeon Heart — Pulsing Crimson Crystal · Dungeon Landmark', portal: 'Creature Portal — Violet Rift Arch · Dungeon Landmark', herogate: 'Hero Gate — Holy Light Arch · Dungeon Landmark', terrain: 'Dungeon Terrain — Walls · Lava Rock · Gold Vein · Floors · Fire', knight: 'Hero Knight — Armored Crusader · Enemy Hero', marshal: 'Hero Marshal — Boss Commander · Enemy Hero' };
+const closeUnit = () => (isWorld() ? worldUnits[mode] : null) || units.find((u) => u.name === (CLOSE_NAME[mode] || 'Goblin')) || heroUnits.find((u) => u.name === CLOSE_NAME[mode]) || goblin;
 const ROOM_BG = new THREE.Color(0x130e18);
 const SHOW_BG = new THREE.Color(0x0b0710);
 const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
@@ -254,8 +262,9 @@ function updateTierBar() {
   const bar = document.getElementById('tier-bar');
   if (!bar) return;
   const hero = isHero();
-  bar.querySelectorAll('[data-tier]').forEach((b) => { b.style.display = hero ? 'none' : ''; });
   const badge = document.getElementById('hero-badge');
+  if (badge) badge.textContent = isWorld() ? (mode === 'terrain' ? 'Dungeon Terrain' : 'Dungeon Landmark') : 'Enemy Hero';
+  bar.querySelectorAll('[data-tier]').forEach((b) => { b.style.display = hero ? 'none' : ''; });
   if (badge) badge.style.display = hero ? '' : 'none';
 }
 
@@ -270,6 +279,8 @@ function applyModeVisuals() {
   scene.background = close ? SHOW_BG : ROOM_BG;
   for (const u of units) u.group.visible = !close || u === focus;
   for (const h of heroUnits) h.group.visible = close && h === focus;
+  for (const k of WORLD_MODES) worldUnits[k].group.visible = close && worldUnits[k] === focus;
+  showcase.visible = close && mode !== 'terrain';
   if (close) {
     focus.pos.set(0, 0, 0);
     focus.group.position.set(0, 0, 0);
@@ -444,7 +455,12 @@ function tick() {
   room.update(t);
   updateAtmosphere(t);
 
-  if (isClose() && isHero()) {
+  for (const k of WORLD_MODES) if (worldUnits[k].group.visible) worldUnits[k].update(t);
+  if (isClose() && isWorld()) {
+    const w = worldUnits[mode];
+    w.group.position.set(0, 0, 0);
+    w.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
+  } else if (isClose() && isHero()) {
     const h = closeUnit();
     h.group.position.set(0, 0, 0);
     h.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
@@ -452,7 +468,7 @@ function tick() {
     h.animate(a === 'attack' ? 'attack' : (a === 'walk' || a === 'patrol') ? 'walk' : 'idle', t, dt);
   }
   units.forEach((u, i) => {
-    if (isClose() && u !== closeUnit()) return;
+    if (isClose() && (isWorld() || u !== closeUnit())) return;
     if (isClose()) {
       u.group.position.set(0, 0, 0);
       u.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;

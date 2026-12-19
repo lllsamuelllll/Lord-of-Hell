@@ -65,6 +65,12 @@
     }
     .hero-bar button { pointer-events: auto; padding: 7px 10px; font-size: 12px; border-color: #6f8fd0; background: linear-gradient(180deg, #1f2f5a, #131c38); }
     .hero-bar button.active { background: linear-gradient(180deg, #3f66c4, #24408a); border-color: #bcd2ff; color: #fff; }
+    .world-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px); }
+    .world-bar button { border-color: #b0563a; background: linear-gradient(180deg, #4a1c22, #2a0f16); }
+    .world-bar button.active { background: linear-gradient(180deg, #c4502a, #7e2a14); border-color: #ffc59a; color: #fff; }
+    .world-label { color: #ffc59a; border-color: #8a4a34; background: rgba(40, 16, 18, 0.8); }
+    .hero-bar.world-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px); }
+    @media (max-width: 480px) { .hero-bar.world-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 114px); } .world-bar button { padding: 6px 8px; font-size: 12px; } }
     .hero-label { pointer-events: none; font-size: 12px; font-weight: 800; color: #bcd2ff; padding: 4px 8px; border-radius: 999px; background: rgba(16, 18, 40, 0.8); border: 1px solid #4a5f9a; }
     @media (max-width: 480px) { .hero-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px); } }
   </style>
@@ -87,6 +93,13 @@
     <button data-tier="4">Lv 4</button>
     <button data-tier="5">Lv 5</button>
     <span id="hero-badge" style="display:none; padding:6px 14px; font-size:12px; font-weight:800; color:#ffe094; white-space:nowrap;">Enemy Hero</span>
+  </div>
+  <div class="hero-bar world-bar" id="world-bar">
+    <span class="hero-label world-label">World:</span>
+    <button data-mode="heart">Heart</button>
+    <button data-mode="portal">Portal</button>
+    <button data-mode="herogate">Hero Gate</button>
+    <button data-mode="terrain">Terrain</button>
   </div>
   <div class="hero-bar" id="hero-bar">
     <span class="hero-label">Heroes:</span>
@@ -111,6 +124,6 @@
     <button id="btn-zoom-out">−</button>
   </div>
 
-  <script type="module" src="./src/main.js?v=12"></script>
+  <script type="module" src="./src/main.js?v=13"></script>
 </body>
 </html>
