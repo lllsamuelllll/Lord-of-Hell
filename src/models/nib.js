@@ -123,8 +123,9 @@ export function createModel(tier = 1) {
     add(head, bevelShape([[0, -0.06], [0.0, 0.06], [0.24, 0.10], [0.20, 0.0]], 0.05, M.skin, 0.01), s * 0.24, 0.20, -0.02, 0, s * -0.25, s * 0.25);
     add(head, bevelShape([[0.02, -0.03], [0.02, 0.03], [0.17, 0.06], [0.14, 0.0]], 0.052, M.earIn, 0.006), s * 0.25, 0.20, -0.02, 0, s * -0.25, s * 0.25);
   });
-  // stubby horns
-  [-1, 1].forEach((s) => {
+  // stubby horns (Lv 1-2 only; from Lv 3 the miner/foreman helmet covers the crown,
+  // and the horns used to poke through the helmet shell)
+  if (tier < 3) [-1, 1].forEach((s) => {
     add(head, bevelBox(0.07, 0.06, 0.07, M.horn, 0.012), s * 0.13, 0.39, -0.04);
     add(head, cone(0.035, 0.08, M.horn, 4), s * 0.14, 0.455, -0.05, -0.2, Math.PI / 4, s * -0.25);
   });
@@ -159,9 +160,11 @@ export function createModel(tier = 1) {
   // pickaxe in right hand, resting up over the shoulder
   const pick = new THREE.Group();
   {
+    // Carried upright in the right fist, leaning outward and slightly forward,
+    // so the shaft + head stay clear of the vest, belt and torso (Lv 1-5).
     pick.position.set(0, -0.01, 0.02);
     pick.rotation.x = 0.5;
-    pick.rotation.z = -0.55;
+    pick.rotation.z = 0.28 + 0.22;
     R.hand.add(pick);
     const reinforced = tier >= 3;
     add(pick, bevelBox(0.04, 0.62, 0.04, M.wood, 0.007), 0, 0.16, 0);
