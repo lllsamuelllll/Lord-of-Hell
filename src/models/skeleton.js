@@ -256,7 +256,7 @@ export function createModel(tier = 1) {
     const w = new THREE.Group();
     w.position.set(0, -0.04, 0.02);
     w.rotation.x = 0.45;
-    w.rotation.z = 0.20;
+    w.rotation.z = 0.20 + Math.PI;   // flip: pommel below the fist, blade up-and-forward
     R.hand.add(w);
     const big = tier >= 3;
     const bladeLen = tier >= 5 ? 0.62 : big ? 0.50 : 0.40;
@@ -269,7 +269,7 @@ export function createModel(tier = 1) {
     add(w, bevelBox(tier >= 4 ? 0.22 : 0.17, 0.03, 0.045, tier >= 4 ? M.ironDark : M.iron, 0.006), 0, -0.025, 0);
     // blade pointing down/forward
     const bg = new THREE.Group();
-    bg.rotation.x = -0.55;
+    bg.rotation.x = 0.35;   // blade leans slightly forward in the ready stance
     w.add(bg);
     const jag = big ? [[bladeW, -bladeLen * 0.55], [bladeW * 0.8, -bladeLen * 0.62], [bladeW, -bladeLen * 0.70]] : [];
     const outline = [
@@ -355,12 +355,21 @@ export function createModel(tier = 1) {
         rightArm.rotation.x = w * 0.35;
         head.rotation.set(0, 0, 0);
       } else if (state === 'attack') {
-        const cyc = (t * 2.0) % 1;
-        const swing = cyc < 0.35 ? -(cyc / 0.35) * 1.6 : -1.6 + ((cyc - 0.35) / 0.65) * 2.2;
-        body.rotation.set(cyc > 0.35 && cyc < 0.6 ? 0.14 : 0.02, swing * 0.2, 0);
+        // overhead chop: ready -> wind up high over the shoulder -> sharp chop forward/down -> recover
+        const cyc = (t * 1.6) % 1;
+        const ease = (k) => k * k * (3 - 2 * k);
+        let swing, lean;
+        if (cyc < 0.38) { const k = ease(cyc / 0.38); swing = -0.35 + k * 2.75; lean = -k * 0.12; }            // wind-up back and up
+        else if (cyc < 0.52) { const k = (cyc - 0.38) / 0.14; swing = 2.40 - k * k * 3.75; lean = -0.12 + k * 0.42; } // fast chop forward/down
+        else if (cyc < 0.64) { swing = -1.35; lean = 0.30; }                                                     // impact hold
+        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.35 + k * 1.0; lean = 0.30 - k * 0.30; }          // recover to ready
+        body.rotation.set(lean, (swing + 0.35) * 0.08, 0);
+        body.position.y = 0;
         rightArm.rotation.x = swing;
-        leftArm.rotation.x = -0.3;
-        head.rotation.set(0.04, -swing * 0.1, 0);
+        leftArm.rotation.x = -0.3 - lean * 0.5;
+        head.rotation.set(0.04 + lean * 0.4, 0, 0);
+        leftLeg.rotation.x = 0;
+        rightLeg.rotation.x = 0;
       } else {
         const b = Math.sin(t * 2.6);
         body.position.y = b * 0.008;

@@ -186,7 +186,11 @@ export function createModel(tier = 1) {
     add(chest, bevelBox(0.82, 0.022, 0.54, ironLit, 0.005), 0, 0.62, 0.0);
     for (let i = 0; i < 7; i++) {
       const a = -Math.PI * 0.85 + (i / 6) * Math.PI * 1.7;
-      add(chest, cone(0.028, 0.11, ironLit, 4), Math.sin(a) * 0.44, 0.585, Math.cos(a) * 0.31, Math.PI / 2, a, 0);
+      // spike points straight out from the collar, horizontally (a quaternion avoids Euler-order tilt)
+      const sp = cone(0.028, 0.11, ironLit, 4);
+      sp.position.set(Math.sin(a) * 0.46, 0.585, Math.cos(a) * 0.30);
+      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).normalize());
+      chest.add(sp);
     }
     for (const sx of [-0.14, -0.07, 0, 0.07, 0.14]) add(chest, bevelBox(0.025, 0.025, 0.015, ironLit, 0.004), sx, 0.585, 0.265);
 

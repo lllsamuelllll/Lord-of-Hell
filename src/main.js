@@ -5,6 +5,9 @@ import { createModel as createGoblin } from './models/goblin.js';
 import { createChamferedBoxGeometry } from './voxel-kit.js';
 import { createModel as createSkeleton } from './models/skeleton.js';
 import { createModel as createCaveLizard } from './models/cave-lizard.js';
+import { createModel as createNib } from './models/nib.js';
+import { createModel as createWisp } from './models/wisp.js';
+import { createModel as createWarlock } from './models/warlock.js';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -79,10 +82,13 @@ scene.add(room.group);
 const params = new URLSearchParams(location.search);
 let tier = Math.max(1, Math.min(5, parseInt(params.get('tier'), 10) || 1));
 const SPAWN = [
-  [createSkeleton,   new THREE.Vector3(-1.9, 0, 1.8), 0.82],
-  [createCaveLizard, new THREE.Vector3(-0.5, 0, 2.1), 0.65],
-  [createGoblin,     new THREE.Vector3( 0.9, 0, 1.4), 0.78],
-  [createGnasher,    new THREE.Vector3( 2.1, 0, 0.2), 0.72],
+  [createSkeleton,   new THREE.Vector3(-2.6, 0, 0.9), 0.82],
+  [createCaveLizard, new THREE.Vector3(-1.75, 0, 1.9), 0.65],
+  [createGoblin,     new THREE.Vector3(-0.6, 0, 2.1), 0.78],
+  [createGnasher,    new THREE.Vector3( 0.7, 0, 2.0), 0.72],
+  [createNib,        new THREE.Vector3(-1.6, 0, 0.2), 0.70],
+  [createWisp,       new THREE.Vector3(-0.1, 0, 0.4), 0.60],
+  [createWarlock,    new THREE.Vector3( 1.5, 0, 0.3), 0.62],
 ];
 let units = [];
 function buildUnits() {
@@ -100,7 +106,8 @@ buildUnits();
 
 // Mode: 'lineup' | 'patrol' | 'attack'
 const viewParam = new URLSearchParams(location.search).get('view');
-let mode = viewParam === 'goblin' ? 'closeup' : viewParam === 'room' ? 'lineup' : viewParam === 'lizard' ? 'lizard' : viewParam === 'gnasher' ? 'gnasher' : 'skeleton'; // default: Skeleton Close-Up
+const VIEW_MODES = { skeleton: 'skeleton', goblin: 'closeup', lizard: 'lizard', gnasher: 'gnasher', nib: 'nib', wisp: 'wisp', warlock: 'warlock', room: 'lineup', patrol: 'patrol', attack: 'attack' };
+let mode = VIEW_MODES[viewParam] || 'warlock'; // default: Warlock Close-Up
 
 // Resize handling
 function onResize() {
@@ -199,8 +206,15 @@ let goblin = units.find((u) => u.name === 'Goblin');
 let lizard = units.find((u) => u.name === 'Cave Lizard');
 let gnasher = units.find((u) => u.name === 'Gnasher');
 let skeleton = units.find((u) => u.name === 'Skeleton');
-const isClose = () => mode === 'closeup' || mode === 'lizard' || mode === 'gnasher' || mode === 'skeleton';
-const closeUnit = () => (mode === 'lizard' ? lizard : mode === 'gnasher' ? gnasher : mode === 'skeleton' ? skeleton : goblin);
+let nib, wisp, warlock;
+const CLOSE_MODES = ['closeup', 'lizard', 'gnasher', 'skeleton', 'nib', 'wisp', 'warlock'];
+const isClose = () => CLOSE_MODES.includes(mode);
+const CLOSE_NAME = { closeup: 'Goblin', lizard: 'Cave Lizard', gnasher: 'Gnasher', skeleton: 'Skeleton', nib: 'Nib', wisp: 'Wisp', warlock: 'Warlock' };
+const CLOSE_YAW = { closeup: 0.2, lizard: -0.35, gnasher: 0.25, skeleton: 0.3, nib: 0.3, wisp: 0.2, warlock: 0.25 };
+const CLOSE_ZOOM = { closeup: 1.0, lizard: 0.80, gnasher: 0.92, skeleton: 0.95, nib: 1.12, wisp: 1.05, warlock: 0.86 };
+const CLOSE_LOOK = { closeup: [0.66, 0], lizard: [0.50, -0.05], gnasher: [0.78, 0], skeleton: [0.7, 0], nib: [0.55, 0], wisp: [0.62, 0], warlock: [0.82, 0] };
+const CLOSE_SUB = { closeup: 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D', lizard: 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D', gnasher: 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D', skeleton: 'Skeleton Close-Up — Option 1 · Sculpted Low-Poly 3D', nib: 'Nib Close-Up — Imp Worker · Sculpted Low-Poly 3D', wisp: 'Wisp Close-Up — Floating Spirit · Sculpted Low-Poly 3D', warlock: 'Warlock Close-Up — Dark Caster · Sculpted Low-Poly 3D' };
+const closeUnit = () => units.find((u) => u.name === (CLOSE_NAME[mode] || 'Goblin')) || goblin;
 const ROOM_BG = new THREE.Color(0x130e18);
 const SHOW_BG = new THREE.Color(0x0b0710);
 const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
@@ -223,9 +237,9 @@ function applyModeVisuals() {
   if (close) {
     focus.pos.set(0, 0, 0);
     focus.group.position.set(0, 0, 0);
-    focus.group.rotation.y = mode === 'lizard' ? -0.35 : mode === 'gnasher' ? 0.25 : mode === 'skeleton' ? 0.3 : 0.2;
-    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.80 : mode === 'gnasher' ? closeupZoom() * 0.92 : mode === 'skeleton' ? closeupZoom() * 0.95 : closeupZoom();
-    lookTargetGoal.set(0, mode === 'lizard' ? 0.50 : mode === 'gnasher' ? 0.78 : mode === 'skeleton' ? 0.7 : 0.66, mode === 'lizard' ? -0.05 : 0);
+    focus.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
+    camState.targetZoom = closeupZoom() * (CLOSE_ZOOM[mode] ?? 1.0);
+    lookTargetGoal.set(0, (CLOSE_LOOK[mode] || [0.66, 0])[0], (CLOSE_LOOK[mode] || [0.66, 0])[1]);
     studioKey.intensity = 30;
     studioRim.intensity = 1.9;
     keyLight.intensity = 1.35;
@@ -242,8 +256,8 @@ function applyModeVisuals() {
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
-    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : mode === 'gnasher' ? 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D' : mode === 'skeleton' ? 'Skeleton Close-Up — Option 1 · Sculpted Low-Poly 3D' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
-    : 'Left→Right: Skeleton · Cave Lizard · Goblin · Gnasher (Lv 3 Ref)';
+    ? (CLOSE_SUB[mode] || CLOSE_SUB.closeup) + ' · Lv ' + tier
+    : 'Squad of 7 · Lv ' + tier + ' · Skeleton · Lizard · Goblin · Gnasher · Nib · Wisp · Warlock';
 }
 
 // UI buttons
@@ -254,6 +268,7 @@ function setMode(next) {
   modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === next));
 }
 modeButtons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
 function applyTier(next) {
   next = Math.max(1, Math.min(5, next));
   if (next !== tier) {
@@ -322,8 +337,8 @@ function tick() {
     if (isClose() && u !== closeUnit()) return;
     if (isClose()) {
       u.group.position.set(0, 0, 0);
-      u.group.rotation.y = mode === 'lizard' ? -0.35 : mode === 'gnasher' ? 0.25 : mode === 'skeleton' ? 0.3 : 0.2;
-      u.animate('idle', t, dt);
+      u.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
+      u.animate(new URLSearchParams(location.search).get('anim') === 'attack' ? 'attack' : 'idle', t, dt);
     } else if (mode === 'patrol') {
       const ang = t * (0.65 + i * 0.1) + u.phase;
       const rx = 2.6 - (i % 2) * 0.9;
@@ -344,7 +359,7 @@ function tick() {
       u.pos.lerp(u.home, Math.min(1, dt * 6));
       u.group.position.copy(u.pos);
       u.group.rotation.y = u.angle;
-      u.animate(mode === 'attack' ? 'attack' : 'idle', t + i * 0.7, dt);
+      u.animate((mode === 'attack' || new URLSearchParams(location.search).get('anim') === 'attack') ? 'attack' : 'idle', t + i * 0.7, dt);
     }
   });
 

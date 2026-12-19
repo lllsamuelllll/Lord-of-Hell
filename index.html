@@ -48,7 +48,9 @@
       color: #fff8e6;
     }
     button:active { transform: scale(0.96); }
-      @media (max-width: 480px) { button { padding: 8px 7px; font-size: 12px; } .hud-bottom { gap: 4px; } }
+      @media (max-width: 480px) { .hud-bottom button { padding: 7px 6px; font-size: 12px; } .hud-bottom { gap: 4px; } }
+    .hud-bottom { max-width: 760px; margin: 0 auto; }
+    @media (min-width: 481px) { .hud-bottom { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 92vw; } }
     .tier-bar {
       position: fixed; top: max(62px, calc(env(safe-area-inset-top) + 56px)); left: 50%; transform: translateX(-50%);
       display: flex; gap: 4px; padding: 4px; border-radius: 999px;
@@ -78,10 +80,13 @@
     <button data-tier="5">Lv 5</button>
   </div>
   <div class="hud-bottom">
-    <button data-mode="skeleton" class="active">Skeleton</button>
+    <button data-mode="skeleton">Skeleton</button>
     <button data-mode="gnasher">Gnasher</button>
     <button data-mode="lizard">Lizard</button>
     <button data-mode="closeup">Goblin</button>
+    <button data-mode="nib">Nib</button>
+    <button data-mode="wisp">Wisp</button>
+    <button data-mode="warlock" class="active">Warlock</button>
     <button data-mode="lineup">Room</button>
     <button data-mode="patrol">Patrol</button>
     <button data-mode="attack">Attack</button>
