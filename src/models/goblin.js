@@ -330,8 +330,10 @@ export function createModel(tier = 1) {
   const leftArm = L.pivot;
 
   // --- bright forged-steel butcher cleaver in the right hand
+  let cleaverW = null;
   {
     const w = new THREE.Group();
+    cleaverW = w;
     w.position.set(0, -0.02, 0.02);
     w.rotation.x = 0.67;     // cancel arm + elbow forward tilt
     w.rotation.z = 0.32;     // cancel outward tilt
@@ -489,6 +491,7 @@ export function createModel(tier = 1) {
     parts: { body, head, leftArm, rightArm, leftLeg, rightLeg },
     animate(state, t, dt) {
       const out = 0.50;
+      if (state !== 'attack' && cleaverW) { cleaverW.rotation.y = 0; cleaverW.rotation.z = 0.32; }
       if (state === 'walk') {
         const w = Math.sin(t * 9.5);
         body.position.y = Math.abs(w) * 0.035;
@@ -501,20 +504,33 @@ export function createModel(tier = 1) {
         rightArm.rotation.z = -out;
         head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        // cleaver arm: wind up overhead, crisp forward-downward chop, recover. Dagger arm: steady forward guard.
+        // ?v=16: locked-wrist shoulder chop with the CLEAVER arm (rightArm, -X).
+        // Shoulder (+rotation.x = up & back on this rig) lifts the cleaver overhead/back,
+        // then snaps forward-down. The cleaver is turned in the fist (fixed for the whole
+        // swing) so the blade lies in the swing plane with its cutting edge leading;
+        // the old sideways grip made the broad flat face the target like a shield bash.
         const cyc = (t * 1.7) % 1;
         const ease = (k) => k * k * (3 - 2 * k);
         let swing, lean;
-        if (cyc < 0.38) { const k = ease(cyc / 0.38); swing = -0.22 + k * 2.6; lean = -k * 0.10; }
-        else if (cyc < 0.52) { const k = (cyc - 0.38) / 0.14; swing = 2.38 - k * k * 3.7; lean = -0.10 + k * 0.36; }
-        else if (cyc < 0.64) { swing = -1.32; lean = 0.26; }
-        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.32 + k * 1.10; lean = 0.26 - k * 0.26; }
-        body.rotation.set(lean, (swing + 0.22) * 0.07, 0);
+        if (cyc < 0.35) { const k = ease(cyc / 0.35); swing = -0.22 + k * 2.52; lean = -k * 0.10; }          // wind-up: overhead & slightly back
+        else if (cyc < 0.55) { const k = (cyc - 0.35) / 0.20; const e = 1 - (1 - k) * (1 - k); swing = 2.30 - e * 3.30; lean = -0.10 + k * 0.34; } // crisp chop forward/down
+        else if (cyc < 0.64) { swing = -1.00; lean = 0.24; }                                                   // impact hold
+        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.00 + k * 0.78; lean = 0.24 - k * 0.24; }       // recover to ready
+        // grip turn: blend in during the first part of the wind-up, back out at the end of recovery
+        let g;
+        if (cyc < 0.18) g = ease(cyc / 0.18);
+        else if (cyc < 0.86) g = 1;
+        else g = 1 - ease((cyc - 0.86) / 0.14);
+        if (cleaverW) {
+          cleaverW.rotation.y = g * -Math.PI / 2;
+          cleaverW.rotation.z = 0.32;
+        }
+        body.rotation.set(lean, (swing + 0.22) * 0.06, 0);
         body.position.y = 0;
         rightArm.rotation.x = swing;
-        rightArm.rotation.z = -out;
-        leftArm.rotation.x = -0.62;          // shield/dagger arm braced forward
-        leftArm.rotation.z = out * 0.7;
+        rightArm.rotation.z = -out + g * 0.32;   // swing plane closer to vertical
+        leftArm.rotation.x = -0.38 - lean * 0.2; // dagger arm braced near the torso, small counter-balance only
+        leftArm.rotation.z = out * 0.55;
         head.rotation.set(0.1 + lean * 0.3, 0, 0);
         leftLeg.rotation.x = 0.1;
         rightLeg.rotation.x = -0.1;

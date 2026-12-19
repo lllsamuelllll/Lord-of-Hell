@@ -426,26 +426,30 @@ export function createModel(tier = 1) {
         rightArm.rotation.x = w * 0.35;
         head.rotation.set(0, 0, 0);
       } else if (state === 'attack') {
-        // overhead chop: ready -> wind up high over the shoulder -> sharp chop forward/down -> recover
+        // ?v=16: locked-wrist shoulder chop. The wrist keeps ONE fixed angle to the fist for
+        // the whole swing (BLADE_CHOP), chosen in world space so the blade rises up-and-back
+        // over the shoulder at the wind-up and slices forward-down at the strike.
+        // (+arm.rotation.x = up & back on this rig.) The old code rolled the wrist to +0.35,
+        // which pointed the blade backward/down through the swing.
+        const BLADE_CHOP = 2.6;
         const cyc = (t * 1.6) % 1;
         const ease = (k) => k * k * (3 - 2 * k);
         let swing, lean;
-        if (cyc < 0.38) { const k = ease(cyc / 0.38); swing = -0.35 + k * 2.75; lean = -k * 0.12; }            // wind-up back and up
-        else if (cyc < 0.52) { const k = (cyc - 0.38) / 0.14; swing = 2.40 - k * k * 3.75; lean = -0.12 + k * 0.42; } // fast chop forward/down
-        else if (cyc < 0.64) { swing = -1.35; lean = 0.30; }                                                     // impact hold
-        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.35 + k * 1.0; lean = 0.30 - k * 0.30; }          // recover to ready
-        body.rotation.set(lean, (swing + 0.35) * 0.08, 0);
+        if (cyc < 0.35) { const k = ease(cyc / 0.35); swing = -0.35 + k * 2.65; lean = -k * 0.12; }          // wind-up overhead & slightly back
+        else if (cyc < 0.55) { const k = (cyc - 0.35) / 0.20; const e = 1 - (1 - k) * (1 - k); swing = 2.30 - e * 3.05; lean = -0.12 + k * 0.40; } // crisp chop forward/down
+        else if (cyc < 0.64) { swing = -0.75; lean = 0.28; }                                                   // impact hold
+        else { const k = ease((cyc - 0.64) / 0.36); swing = -0.75 + k * 0.40; lean = 0.28 - k * 0.28; }       // recover to ready
+        body.rotation.set(lean, (swing + 0.35) * 0.07, 0);
         body.position.y = 0;
         rightArm.rotation.x = swing;
         if (swordBlade) {
           let k;
-          if (cyc < 0.26) k = 0;
-          else if (cyc < 0.50) k = ease((cyc - 0.26) / 0.24);
-          else if (cyc < 0.66) k = 1;
-          else k = 1 - ease((cyc - 0.66) / 0.34);
-          swordBlade.rotation.x = BLADE_READY + k * (0.35 - BLADE_READY);
+          if (cyc < 0.18) k = ease(cyc / 0.18);
+          else if (cyc < 0.86) k = 1;
+          else k = 1 - ease((cyc - 0.86) / 0.14);
+          swordBlade.rotation.x = BLADE_READY + k * (BLADE_CHOP - BLADE_READY);
         }
-        leftArm.rotation.x = -0.3 - lean * 0.5;
+        leftArm.rotation.x = -0.3 - lean * 0.5;   // shield braced in guard, slight raise on the strike
         head.rotation.set(0.04 + lean * 0.4, 0, 0);
         leftLeg.rotation.x = 0;
         rightLeg.rotation.x = 0;
