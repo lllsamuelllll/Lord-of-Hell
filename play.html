@@ -24,7 +24,7 @@
     .chip { pointer-events: auto; background: rgba(28,16,26,.88); border: 1px solid #8a6434; border-radius: 9px; padding: 4px 7px; font-size: 12px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.4); white-space: nowrap; }
     .chip small { font-weight: 600; color: #c7b6a4; }
     .gold { color: #ffd24a; } .heart { color: #ff6a7a; } .wave { color: #bcd2ff; }
-    button { background: linear-gradient(180deg, #4b1d28, #2d111a); color: #f6e7cb; border: 1px solid #b88a44; border-radius: 9px;
+    button { touch-action: manipulation; background: linear-gradient(180deg, #4b1d28, #2d111a); color: #f6e7cb; border: 1px solid #b88a44; border-radius: 9px;
       padding: 8px 8px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-family: inherit; }
     button.active { background: linear-gradient(180deg, #b87324, #7e4613); border-color: #ffe094; color: #fff8e6; }
     button:active { transform: scale(0.96); }
@@ -96,6 +96,7 @@
     <div class="logo">LORD OF HELL 🔥<small>DUNGEON OF THE DAMNED · 3D</small></div>
     <button id="continueBtn" style="display:none">▶ Continue</button>
     <button id="newBtn">⚔ New Game</button>
+    <div id="bootStatus" style="font-size:12px;color:#ffd98a;min-height:18px;max-width:340px;word-break:break-word">Loading 3D engine…</div>
     <p>Dig tunnels and gold with your Nibs, claim floor, build a Den, Hatchery, Training Room and Vault, raise monsters from the Creature Portal, and destroy the Hero Gate before the heroes smash your Dungeon Heart.</p>
     <a href="./index.html" style="color:#c7b6a4;font-size:12px">3D model showcase</a>
   </div>
@@ -112,6 +113,24 @@
     <button id="menuNewBtn">⟲ New Game</button>
     <a href="./index.html" style="color:#c7b6a4;font-size:12px">3D model showcase</a>
   </div>
-  <script type="module" src="./src/game/play-main.js?v=17"></script>
+  <script>
+    (function(){
+      var st = document.getElementById('bootStatus');
+      function showErr(m){ if(st){ st.style.color='#ff7a7a'; st.textContent='Error: ' + m; } }
+      window.addEventListener('error', function(e){ showErr((e && e.message) || 'Script error'); });
+      window.addEventListener('unhandledrejection', function(e){ showErr((e && e.reason && (e.reason.message || String(e.reason))) || 'Load failed'); });
+      window.__lohReady = false;
+      window.__lohAutoStart = null;
+      var nb = document.getElementById('newBtn');
+      if (nb) nb.addEventListener('click', function(){
+        if (!window.__lohReady) { window.__lohAutoStart = 'new'; if(st){ st.style.color='#ffd98a'; st.textContent='Starting as soon as 3D engine finishes loading…'; } }
+      });
+      var cb = document.getElementById('continueBtn');
+      if (cb) cb.addEventListener('click', function(){
+        if (!window.__lohReady) { window.__lohAutoStart = 'continue'; if(st){ st.style.color='#ffd98a'; st.textContent='Loading saved dungeon…'; } }
+      });
+    })();
+  </script>
+  <script type="module" src="./src/game/play-main.js?v=18"></script>
 </body>
 </html>

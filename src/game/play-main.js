@@ -1,10 +1,17 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=17';
-import { Renderer3D } from './render3d.js?v=17';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=18';
+import { Renderer3D } from './render3d.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
-const view = new Renderer3D(canvas);
+const bootStatus = $('bootStatus');
+let view;
+try {
+  view = new Renderer3D(canvas);
+} catch (err) {
+  if (bootStatus) { bootStatus.style.color = '#ff7a7a'; bootStatus.textContent = '3D init error: ' + (err && err.message || err); }
+  throw err;
+}
 let sim = null;
 let mode = 'dig';
 let roomChoice = null;
@@ -58,16 +65,25 @@ function showEnd(win) {
 function save() { if (!sim) return; try { localStorage.setItem(SAVE_KEY, sim.serialize()); } catch (e) {} }
 function loadSaved() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const d = JSON.parse(s); return d && d.v === 1 && !d.over ? s : null; } catch (e) { return null; } }
 function startGame(saved) {
-  try { bindSim(new Sim(saved || null)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null)); }
-  view.terrainVersion = -1;
-  $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
-  paused = false;
-  view.cam.tx = (11.5 - N / 2) * 1.6; view.cam.tz = (14.5 - N / 2) * 1.6;
+  try {
+    try { bindSim(new Sim(saved || null)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null)); }
+    view.terrainVersion = -1;
+    $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
+    paused = false;
+    view.cam.tx = (11.5 - N / 2) * 1.6; view.cam.tz = (14.5 - N / 2) * 1.6;
+  } catch (err) {
+    if (bootStatus) { bootStatus.style.color = '#ff7a7a'; bootStatus.textContent = 'Start error: ' + (err && err.message || err); }
+    console.error(err);
+  }
 }
-$('newBtn').onclick = () => startGame(null);
-$('continueBtn').onclick = () => startGame(loadSaved());
-$('againBtn').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); };
+$('newBtn').addEventListener('click', () => startGame(null));
+$('continueBtn').addEventListener('click', () => startGame(loadSaved()));
+$('againBtn').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); });
 if (loadSaved()) $('continueBtn').style.display = '';
+window.__lohReady = true;
+if (bootStatus) bootStatus.textContent = '';
+if (window.__lohAutoStart === 'new') startGame(null);
+else if (window.__lohAutoStart === 'continue') startGame(loadSaved());
 
 // ---------------------------------------------------------------- HUD buttons
 function setMode(m) {
