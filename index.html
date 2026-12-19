@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Lord of Hell — Three.js Voxel Vertical Slice</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #130e18; color: #f3e6cf;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #viewport { display: block; width: 100%; height: 100%; touch-action: none; }
+    .hud-top {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 8px;
+    }
+    .badge {
+      background: rgba(28, 16, 26, 0.86);
+      border: 1px solid #8a6434;
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+    .title { font-weight: 800; letter-spacing: 0.04em; color: #f5cc74; font-size: 14px; }
+    .sub { font-size: 11px; color: #c7b6a4; margin-top: 2px; }
+    #fps { font-weight: 700; font-size: 12px; color: #9ee37d; font-variant-numeric: tabular-nums; }
+    .hud-bottom {
+      position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 8px; right: 8px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+    }
+    button {
+      background: linear-gradient(180deg, #4b1d28, #2d111a);
+      color: #f6e7cb;
+      border: 1px solid #b88a44;
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+    button.active {
+      background: linear-gradient(180deg, #b87324, #7e4613);
+      border-color: #ffe094;
+      color: #fff8e6;
+    }
+    button:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <div class="hud-top">
+    <div class="badge">
+      <div class="title">LORD OF HELL — THREE.JS PROTOTYPE</div>
+      <div class="sub" id="subtitle">Goblin Close-Up — Option 3 · HD beveled micro-voxels</div>
+    </div>
+    <div class="badge" id="fps">-- FPS</div>
+  </div>
+
+  <div class="hud-bottom">
+    <button data-mode="closeup" class="active">Goblin Close-Up</button>
+    <button data-mode="lineup">Full Room</button>
+    <button data-mode="patrol">Patrol (Pillar Collisions)</button>
+    <button data-mode="attack">Attack Anim</button>
+    <button id="btn-rot-l">⟲ 90°</button>
+    <button id="btn-rot-r">⟳ 90°</button>
+    <button id="btn-zoom-in">+</button>
+    <button id="btn-zoom-out">−</button>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
