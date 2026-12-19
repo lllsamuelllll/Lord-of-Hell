@@ -195,7 +195,7 @@ const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
 function closeupZoom() {
   const aspect = window.innerWidth / window.innerHeight;
   // fit ~3.3 world units across and ~2.5 tall (goblin + plinth), on portrait iPhones too
-  return Math.max(1.2, Math.min(11.5 * aspect / 2.2, 11.5 / 1.9));
+  return Math.max(1.2, Math.min(11.5 * aspect / 2.05, 11.5 / 1.72));
 }
 
 function applyModeVisuals() {
@@ -209,11 +209,11 @@ function applyModeVisuals() {
   if (close) {
     goblin.pos.set(0, 0, 0);
     goblin.group.position.set(0, 0, 0);
-    goblin.group.rotation.y = 0.12;
+    goblin.group.rotation.y = 0.2;
     camState.targetZoom = closeupZoom();
     lookTargetGoal.set(0, 0.66, 0);
-    studioKey.intensity = 26;
-    studioRim.intensity = 1.35;
+    studioKey.intensity = 30;
+    studioRim.intensity = 1.9;
     keyLight.intensity = 1.35;
     rimLight.intensity = 0.9;
     hemi.intensity = 0.62;

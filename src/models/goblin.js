@@ -10,21 +10,21 @@ export function createModel(tier = 1) {
   root.add(body);
 
   const M = {
-    skin: sculptMat(0x5d7136, SM.SKIN),
-    skinLit: sculptMat(0x6e8443, SM.SKIN),
-    skinDark: sculptMat(0x455629, SM.SKIN),
-    skinDeep: sculptMat(0x35421f, SM.SKIN),
+    skin: sculptMat(0x566a33, SM.SKIN),
+    skinLit: sculptMat(0x6a8040, SM.SKIN),
+    skinDark: sculptMat(0x3d4d24, SM.SKIN),
+    skinDeep: sculptMat(0x2b3818, SM.SKIN),
     earIn: sculptMat(0x374420, SM.SKIN),
     socket: sculptMat(0x0d0a07, SM.SOCKET),
     mouth: sculptMat(0x160a09, SM.SOCKET),
     lip: sculptMat(0x4b3a2a, SM.SKIN),
-    glow: sculptMat(0xffa51f, SM.GLOW),
-    core: sculptMat(0xfff0a0, SM.GLOW_CORE),
+    glow: sculptMat(0xff8a18, SM.GLOW),
+    core: sculptMat(0xffeb7a, SM.GLOW_CORE),
     fang: sculptMat(0xeee4c8, SM.BONE),
     claw: sculptMat(0xd6caa6, SM.BONE),
-    vest: sculptMat(0x3a2b22, SM.LEATHER),
-    vestLit: sculptMat(0x4a382b, SM.LEATHER),
-    vestDark: sculptMat(0x291d17, SM.LEATHER),
+    vest: sculptMat(0x3c322c, SM.LEATHER),
+    vestLit: sculptMat(0x4a3f37, SM.LEATHER),
+    vestDark: sculptMat(0x2b2420, SM.LEATHER),
     trousers: sculptMat(0x241b17, SM.CLOTH),
     strap: sculptMat(0x503c2b, SM.LEATHER),
     stitch: sculptMat(0x8a7050, SM.CLOTH),
@@ -34,9 +34,9 @@ export function createModel(tier = 1) {
     wrap: sculptMat(0x3b2c23, SM.LEATHER),
     wrapLit: sculptMat(0x503d2e, SM.LEATHER),
     cord: sculptMat(0x6b5436, SM.CLOTH),
-    steel: sculptMat(0xaab4be, SM.STEEL),
+    steel: sculptMat(0x7a848f, SM.STEEL),
     steelMid: sculptMat(0x8f99a3, SM.STEEL),
-    edge: sculptMat(0xe2e9ef, SM.STEEL_EDGE),
+    edge: sculptMat(0xe0e7ef, SM.STEEL_EDGE),
     spine: sculptMat(0x454b52, SM.DARK_METAL),
     iron: sculptMat(0x6e767e, SM.DARK_METAL),
     hole: sculptMat(0x0a0807, SM.SOCKET),
@@ -161,28 +161,30 @@ export function createModel(tier = 1) {
   // multi-plane cranium
   add(head, taperBox(0.40, 0.37, 0.47, 0.41, 0.38, M.skin), 0, 0.20, 0);
   // beveled crown ridge (layered plates)
-  add(head, bevelBox(0.40, 0.055, 0.35, M.skinLit, 0.018), 0, 0.405, -0.005);
-  add(head, bevelBox(0.26, 0.022, 0.30, M.skinLit, 0.008), 0, 0.438, -0.01);
-  add(head, bevelBox(0.05, 0.03, 0.34, M.skin, 0.008), 0, 0.43, -0.005);
+  add(head, taperBox(0.47, 0.41, 0.43, 0.37, 0.05, M.skin), 0, 0.405, -0.005);
+  add(head, taperBox(0.43, 0.37, 0.38, 0.32, 0.035, M.skinLit), 0, 0.445, -0.008);
+  add(head, taperBox(0.37, 0.31, 0.30, 0.25, 0.025, M.skinLit), 0, 0.474, -0.01);
+  // crown facet ridges running front-to-back
+  [-1, 1].forEach((s) => add(head, bevelBox(0.03, 0.025, 0.30, M.skin, 0.006), s * 0.11, 0.44, -0.01, 0, 0, s * 0.25));
   // side temple plates
   [-1, 1].forEach((s) => add(head, bevelBox(0.035, 0.16, 0.26, M.skinDark, 0.01), s * 0.232, 0.27, -0.03));
 
   const F = 0.205;
   // heavy angled angry brow plates overhanging the sockets
   [-1, 1].forEach((s) => {
-    add(head, bevelBox(0.22, 0.07, 0.10, M.skinDark, 0.014), s * 0.115, 0.318, F + 0.005, 0.1, 0, s * 0.22);
-    add(head, bevelBox(0.20, 0.025, 0.11, M.skinDeep, 0.006), s * 0.115, 0.282, F + 0.02, 0, 0, s * 0.18); // brow shadow
+    add(head, bevelBox(0.22, 0.065, 0.10, M.skinDark, 0.014), s * 0.115, 0.352, F + 0.005, 0.1, 0, s * 0.22);
   });
-  add(head, bevelBox(0.06, 0.07, 0.07, M.skinDeep, 0.01), 0, 0.30, F + 0.035); // furrowed centre
-  add(head, bevelBox(0.018, 0.05, 0.02, M.skinLit, 0.004), -0.018, 0.305, F + 0.07, 0, 0, 0.2);
-  add(head, bevelBox(0.018, 0.05, 0.02, M.skinLit, 0.004), 0.018, 0.305, F + 0.07, 0, 0, -0.2);
+  add(head, bevelBox(0.06, 0.07, 0.07, M.skinDeep, 0.01), 0, 0.335, F + 0.035); // furrowed centre
+  add(head, bevelBox(0.018, 0.05, 0.02, M.skinLit, 0.004), -0.018, 0.34, F + 0.07, 0, 0, 0.2);
+  add(head, bevelBox(0.018, 0.05, 0.02, M.skinLit, 0.004), 0.018, 0.34, F + 0.07, 0, 0, -0.2);
 
   // deep dark recessed sockets + glowing eyes with hot cores
   [-1, 1].forEach((s) => {
-    add(head, bevelBox(0.16, 0.12, 0.03, M.socket, 0.006), s * 0.115, 0.232, F + 0.004);
-    add(head, bevelBox(0.17, 0.014, 0.04, M.skinDeep, 0.004), s * 0.115, 0.166, F + 0.012); // lower socket rim
-    add(head, bevelBox(0.105, 0.088, 0.028, M.glow, 0.006), s * 0.115, 0.226, F + 0.02);
-    add(head, bevelBox(0.04, 0.036, 0.012, M.core, 0.003), s * 0.112, 0.234, F + 0.034);
+    add(head, bevelBox(0.165, 0.15, 0.03, M.socket, 0.006), s * 0.115, 0.236, F + 0.004);
+    add(head, bevelBox(0.17, 0.016, 0.04, M.skinDeep, 0.004), s * 0.115, 0.152, F + 0.012); // lower socket rim
+    add(head, bevelBox(0.13, 0.008, 0.03, M.glow, 0.002), s * 0.115, 0.162, F + 0.022); // warm amber bounce on lower rim
+    add(head, bevelBox(0.112, 0.112, 0.03, M.glow, 0.006), s * 0.115, 0.236, F + 0.022);
+    add(head, bevelBox(0.05, 0.05, 0.012, M.core, 0.003), s * 0.112, 0.238, F + 0.038);
     // cheekbones
     add(head, bevelBox(0.10, 0.055, 0.05, M.skinLit, 0.012), s * 0.17, 0.155, F - 0.005, 0, 0, s * 0.15);
     add(head, bevelBox(0.02, 0.07, 0.02, M.skinDeep, 0.004), s * 0.13, 0.12, F + 0.012, 0, 0, s * 0.35); // cheek furrow
@@ -296,9 +298,9 @@ export function createModel(tier = 1) {
     w.rotation.x = 0.67;     // cancel arm + elbow forward tilt
     w.rotation.z = 0.32;     // cancel outward tilt
     R.hand.add(w);
-    const tilt = 0.5;
+    const tilt = 0.32;
     const hg = new THREE.Group();
-    hg.rotation.z = -tilt;
+    hg.rotation.z = tilt;   // tip droops outward-down
     w.add(hg);
     // wrapped leather grip with wrap bands + brass pommel + riveted bolster
     add(hg, bevelBox(0.16, 0.05, 0.05, M.wood, 0.008), -0.07, 0, 0);
@@ -355,7 +357,7 @@ export function createModel(tier = 1) {
 
     // broad blade along +X with serrated lower edge and clipped tip
     const outline = [
-      [0.015, 0.06], [0.20, 0.055], [0.30, 0.035], [0.40, 0.0],
+      [0.015, 0.065], [0.22, 0.06], [0.34, 0.038], [0.46, 0.0],
       [0.31, -0.03], [0.29, -0.055], [0.26, -0.04], [0.23, -0.065], [0.20, -0.045],
       [0.17, -0.07], [0.14, -0.05], [0.11, -0.07], [0.08, -0.055], [0.015, -0.065],
     ];
