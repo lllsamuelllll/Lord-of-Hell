@@ -93,7 +93,7 @@ for (const u of units) {
 
 // Mode: 'lineup' | 'patrol' | 'attack'
 const viewParam = new URLSearchParams(location.search).get('view');
-let mode = viewParam === 'goblin' ? 'closeup' : viewParam === 'room' ? 'lineup' : 'lizard'; // default: Cave Lizard Close-Up
+let mode = viewParam === 'goblin' ? 'closeup' : viewParam === 'room' ? 'lineup' : viewParam === 'lizard' ? 'lizard' : 'gnasher'; // default: Gnasher Close-Up
 
 // Resize handling
 function onResize() {
@@ -190,8 +190,9 @@ scene.add(studioRim);
 
 const goblin = units.find((u) => u.name === 'Goblin');
 const lizard = units.find((u) => u.name === 'Cave Lizard');
-const isClose = () => mode === 'closeup' || mode === 'lizard';
-const closeUnit = () => (mode === 'lizard' ? lizard : goblin);
+const gnasher = units.find((u) => u.name === 'Gnasher');
+const isClose = () => mode === 'closeup' || mode === 'lizard' || mode === 'gnasher';
+const closeUnit = () => (mode === 'lizard' ? lizard : mode === 'gnasher' ? gnasher : goblin);
 const ROOM_BG = new THREE.Color(0x130e18);
 const SHOW_BG = new THREE.Color(0x0b0710);
 const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
@@ -214,9 +215,9 @@ function applyModeVisuals() {
   if (close) {
     focus.pos.set(0, 0, 0);
     focus.group.position.set(0, 0, 0);
-    focus.group.rotation.y = mode === 'lizard' ? -0.35 : 0.2;
-    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.80 : closeupZoom();
-    lookTargetGoal.set(0, mode === 'lizard' ? 0.50 : 0.66, mode === 'lizard' ? -0.05 : 0);
+    focus.group.rotation.y = mode === 'lizard' ? -0.35 : mode === 'gnasher' ? 0.25 : 0.2;
+    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.80 : mode === 'gnasher' ? closeupZoom() * 0.92 : closeupZoom();
+    lookTargetGoal.set(0, mode === 'lizard' ? 0.50 : mode === 'gnasher' ? 0.78 : 0.66, mode === 'lizard' ? -0.05 : 0);
     studioKey.intensity = 30;
     studioRim.intensity = 1.9;
     keyLight.intensity = 1.35;
@@ -233,7 +234,7 @@ function applyModeVisuals() {
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
-    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
+    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : mode === 'gnasher' ? 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
     : 'Left→Right: Skeleton · Cave Lizard · Goblin · Gnasher (Lv 3 Ref)';
 }
 
@@ -297,7 +298,7 @@ function tick() {
     if (isClose() && u !== closeUnit()) return;
     if (isClose()) {
       u.group.position.set(0, 0, 0);
-      u.group.rotation.y = mode === 'lizard' ? -0.35 : 0.2;
+      u.group.rotation.y = mode === 'lizard' ? -0.35 : mode === 'gnasher' ? 0.25 : 0.2;
       u.animate('idle', t, dt);
     } else if (mode === 'patrol') {
       const ang = t * (0.65 + i * 0.1) + u.phase;
