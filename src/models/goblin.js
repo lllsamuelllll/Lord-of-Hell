@@ -184,8 +184,12 @@ export function createModel(tier = 1) {
     add(head, bevelBox(0.165, 0.15, 0.03, M.socket, 0.006), s * 0.115, 0.236, F + 0.004);
     add(head, bevelBox(0.17, 0.016, 0.04, M.skinDeep, 0.004), s * 0.115, 0.152, F + 0.012); // lower socket rim
     add(head, bevelBox(0.13, 0.008, 0.03, M.glow, 0.002), s * 0.115, 0.162, F + 0.022); // warm amber bounce on lower rim
-    add(head, bevelBox(0.112, 0.112, 0.03, M.glow, 0.006), s * 0.115, 0.236, F + 0.022);
-    add(head, bevelBox(0.05, 0.05, 0.012, M.core, 0.003), s * 0.112, 0.238, F + 0.038);
+    add(head, bevelBox(0.100, 0.096, 0.03, M.glow, 0.006), s * 0.115, 0.232, F + 0.022);
+    // crisp black slit pupil + small hot glint
+    add(head, bevelBox(0.026, 0.074, 0.012, M.hole, 0.003), s * 0.112, 0.230, F + 0.039);
+    add(head, bevelBox(0.014, 0.016, 0.008, M.core, 0.002), s * 0.100, 0.256, F + 0.041);
+    // dark brow-shadow rim along the top of the eye
+    add(head, bevelBox(0.104, 0.018, 0.034, M.skinDeep, 0.003), s * 0.115, 0.284, F + 0.026);
     // cheekbones
     add(head, bevelBox(0.10, 0.055, 0.05, M.skinLit, 0.012), s * 0.17, 0.155, F - 0.005, 0, 0, s * 0.15);
     add(head, bevelBox(0.02, 0.07, 0.02, M.skinDeep, 0.004), s * 0.13, 0.12, F + 0.012, 0, 0, s * 0.35); // cheek furrow
@@ -451,13 +455,21 @@ export function createModel(tier = 1) {
         rightArm.rotation.z = -out;
         head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        const cyc = (t * 2.0) % 1;
-        const swing = cyc < 0.35 ? -(cyc / 0.35) * 1.7 : -1.7 + ((cyc - 0.35) / 0.65) * 2.3;
-        body.rotation.set(cyc > 0.35 && cyc < 0.6 ? 0.16 : 0.03, swing * 0.16, 0);
+        // cleaver arm: wind up overhead, crisp forward-downward chop, recover. Dagger arm: steady forward guard.
+        const cyc = (t * 1.7) % 1;
+        const ease = (k) => k * k * (3 - 2 * k);
+        let swing, lean;
+        if (cyc < 0.38) { const k = ease(cyc / 0.38); swing = -0.22 + k * 2.6; lean = -k * 0.10; }
+        else if (cyc < 0.52) { const k = (cyc - 0.38) / 0.14; swing = 2.38 - k * k * 3.7; lean = -0.10 + k * 0.36; }
+        else if (cyc < 0.64) { swing = -1.32; lean = 0.26; }
+        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.32 + k * 1.10; lean = 0.26 - k * 0.26; }
+        body.rotation.set(lean, (swing + 0.22) * 0.07, 0);
         body.position.y = 0;
-        rightArm.rotation.x = -0.22 + swing;
-        leftArm.rotation.x = -0.42 - swing * 0.3;
-        head.rotation.set(0.1, -swing * 0.1, 0);
+        rightArm.rotation.x = swing;
+        rightArm.rotation.z = -out;
+        leftArm.rotation.x = -0.62;          // shield/dagger arm braced forward
+        leftArm.rotation.z = out * 0.7;
+        head.rotation.set(0.1 + lean * 0.3, 0, 0);
         leftLeg.rotation.x = 0.1;
         rightLeg.rotation.x = -0.1;
       } else {
