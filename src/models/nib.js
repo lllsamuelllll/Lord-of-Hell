@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=7';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
 
 // Nib — Imp Worker. Sculpted low-poly hero build, Lv 1–5.
 // Convention: faces +Z. Character's right hand (pickaxe) is at -X (viewer's left).

@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=7';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
 
 // Warlock — dark caster. Sculpted low-poly hero build, Lv 1–5.
 // Tall, thin, floor-length robe, pointed hood. Staff in right hand (-X, viewer's left). Faces +Z.
