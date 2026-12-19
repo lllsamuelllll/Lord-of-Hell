@@ -1,5 +1,32 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=11';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Batch A + Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.40)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
+
 
 // Nib — Imp Worker. Sculpted low-poly hero build, Lv 1–5.
 // Convention: faces +Z. Character's right hand (pickaxe) is at -X (viewer's left).
@@ -32,8 +59,15 @@ export function createModel(tier = 1) {
     belt: sculptMat(0x2a1a12, SM.LEATHER),
     brass: sculptMat(0xd9ad48, SM.BRASS),
     brassDark: sculptMat(0x8a6a26, SM.BRASS),
-    steel: sculptMat(0x8a939c, SM.STEEL),
-    steelLit: sculptMat(0xb8c2cc, SM.STEEL_EDGE),
+    steel: sculptMat(0xa9b3bd, { ...SM.STEEL, surface: 'steel' }),
+    steelLit: sculptMat(0xc9d2db, { ...SM.STEEL_EDGE, metalness: 0.5, roughness: 0.22, surface: 'steel' }),
+    // PS2/PSP bling: brushed gleaming pick steel, leather-wrapped handle, polished gold
+    pickSteel: sculptMat(0xc2cad2, { roughness: 0.3, metalness: 0.4, tex: 'steel', surface: 'steel' }),
+    pickEdge: sculptMat(0xeef3f8, { roughness: 0.18, metalness: 0.45, tex: 'steel', surface: 'steel' }),
+    gripLeather: sculptMat(0x4a2f1e, SM.LEATHER),
+    gripWrap: sculptMat(0x2e1d12, SM.LEATHER),
+    goldRich: sculptMat(0xf2c64a, { roughness: 0.2, metalness: 0.6, surface: 'brass' }),
+    brassLit: sculptMat(0xf0cc6a, { roughness: 0.22, metalness: 0.6, surface: 'brass' }),
     iron: sculptMat(0x5a6169, SM.DARK_METAL),
     ironLit: sculptMat(0x7a828b, SM.DARK_METAL),
     ironDark: sculptMat(0x34393f, SM.DARK_METAL),
@@ -76,10 +110,16 @@ export function createModel(tier = 1) {
   add(chest, bevelBox(0.12, 0.07, 0.012, M.vestDark, 0.004), 0, 0.12, 0.158);
   [-0.09, 0.09].forEach((x) => add(chest, bevelBox(0.012, 0.16, 0.012, M.vestDark, 0.003), x, 0.16, 0.157));
   // shoulder straps
-  [-1, 1].forEach((s) => add(chest, bevelBox(0.06, 0.05, 0.26, M.vestDark, 0.008), s * 0.11, 0.30, 0.0));
+  [-1, 1].forEach((s) => {
+    add(chest, bevelBox(0.06, 0.05, 0.26, M.vestDark, 0.008), s * 0.11, 0.30, 0.0);
+    // brass rivet on each miner shoulder strap (front)
+    add(chest, bevelBox(0.022, 0.022, 0.01, M.brassLit, 0.004), s * 0.11, 0.318, 0.105);
+  });
   // belt + buckle
-  add(chest, bevelBox(0.37, 0.055, 0.29, M.belt, 0.01), 0, 0.07, 0);
-  add(chest, bevelBox(0.07, 0.05, 0.02, M.brass, 0.005), 0, 0.07, 0.15);
+  add(chest, bevelBox(0.37, 0.055, 0.29, tier >= 5 ? M.goldRich : M.belt, 0.01), 0, 0.07, 0);
+  add(chest, bevelBox(0.07, 0.05, 0.02, M.brassLit, 0.005), 0, 0.07, 0.15);
+  // brass belt studs
+  for (const sx of [-0.13, 0.13]) add(chest, bevelBox(0.016, 0.016, 0.008, M.brassLit, 0.003), sx, 0.07, 0.148);
   // neck
   add(chest, bevelBox(0.12, 0.05, 0.11, M.skinDark, 0.012), 0, 0.32, 0);
 
@@ -100,6 +140,8 @@ export function createModel(tier = 1) {
     add(head, bevelBox(0.115, 0.12, 0.026, M.glow, 0.005), s * 0.105, 0.175, F + 0.012);
     add(head, bevelBox(0.045, 0.075, 0.012, M.pupil, 0.003), s * 0.10, 0.172, F + 0.028);
     add(head, bevelBox(0.025, 0.025, 0.008, M.core, 0.002), s * 0.085, 0.205, F + 0.034);
+    // subtle amber/yellow eye glow halo
+    halo(head, 0xffb830, 0.17, 0.34, s * 0.105, 0.175, F + 0.05);
     add(head, bevelBox(0.08, 0.04, 0.04, M.skinLit, 0.01), s * 0.16, 0.08, F - 0.005);
   });
   // small snub nose
@@ -192,14 +234,17 @@ export function createModel(tier = 1) {
     add(grip, bevelBox(0.05, 0.028, 0.034, M.skinLit, 0.009), 0.012, 0.056, 0.046);
     add(grip, cone(0.009, 0.022, M.claw, 4), -0.018, 0.056, 0.05, Math.PI / 2, 0, -Math.PI / 2);
     const reinforced = tier >= 3;
-    add(pick, bevelBox(0.04, 0.62, 0.04, M.wood, 0.007), 0, 0.16, 0);
-    for (const y of [-0.08, -0.04, 0.0]) add(pick, bevelBox(0.046, 0.02, 0.046, M.woodDark, 0.004), 0, y, 0);
+    // leather-wrapped handle: leather shaft with darker spiral wrap bands
+    add(pick, bevelBox(0.04, 0.62, 0.04, M.gripLeather, 0.007), 0, 0.16, 0);
+    for (const y of [-0.08, -0.04, 0.0]) add(pick, bevelBox(0.046, 0.02, 0.046, M.gripWrap, 0.004), 0, y, 0);
+    for (const y of [0.10, 0.18, 0.26, 0.34]) add(pick, bevelBox(0.044, 0.016, 0.044, M.gripWrap, 0.003), 0, y, 0);
+    add(pick, bevelBox(0.05, 0.025, 0.05, M.brassLit, 0.005), 0, -0.155, 0);   // brass butt cap
     add(pick, bevelBox(0.07, 0.07, 0.07, reinforced ? M.iron : M.woodDark, 0.01), 0, 0.45, 0);
     // curved pick head: front spike + rear chisel
-    const headMat = tier >= 4 ? M.steelLit : M.steel;
+    const headMat = tier >= 4 ? M.pickEdge : M.pickSteel;
     add(pick, bevelShape([[-0.02, -0.03], [0.16, -0.045], [0.30, -0.10], [0.31, -0.06], [0.18, 0.0], [0.18, 0.035], [-0.02, 0.035]], 0.05, headMat, 0.006), 0, 0.45, 0, 0, Math.PI / 2, 0);
     add(pick, bevelShape([[0.0, -0.03], [-0.12, -0.035], [-0.22, -0.06], [-0.22, 0.03], [-0.12, 0.035], [0.0, 0.035]], 0.05, headMat, 0.006), 0, 0.45, 0, 0, Math.PI / 2, 0);
-    add(pick, bevelBox(0.052, 0.012, 0.30, M.steelLit, 0.002), 0, 0.425, 0.04);
+    add(pick, bevelBox(0.052, 0.012, 0.30, M.pickEdge, 0.002), 0, 0.425, 0.04);
     if (tier >= 3) {
       add(pick, bevelBox(0.075, 0.03, 0.075, M.ironDark, 0.006), 0, 0.40, 0);
       [-1, 1].forEach((s) => add(pick, bevelBox(0.014, 0.014, 0.012, M.brass, 0.003), 0, 0.45, s * 0.03));
@@ -219,6 +264,8 @@ export function createModel(tier = 1) {
     // tool belt with pouch + small gold plate on bandana front
     add(chest, bevelBox(0.10, 0.10, 0.06, M.vestDark, 0.012), 0.14, 0.02, 0.13);
     add(chest, bevelBox(0.105, 0.03, 0.065, M.vestLit, 0.006), 0.14, 0.06, 0.13);
+    // brass strap rivets on the satchel flap
+    for (const sx of [0.105, 0.175]) add(chest, bevelBox(0.012, 0.012, 0.008, M.brassLit, 0.002), sx, 0.06, 0.166);
     add(chest, bevelBox(0.025, 0.025, 0.012, M.brass, 0.004), 0.14, 0.035, 0.165);
     add(head, bevelBox(0.10, 0.05, 0.02, M.gold, 0.005), 0, 0.30, F + 0.015);
     add(head, bevelBox(0.04, 0.025, 0.022, M.ruby, 0.004), 0, 0.30, F + 0.022);
@@ -236,7 +283,11 @@ export function createModel(tier = 1) {
     add(head, bevelBox(0.08, 0.07, 0.04, M.ironDark, 0.008), 0, 0.385, F + 0.03);
     add(head, bevelBox(0.055, 0.05, 0.02, M.lamp, 0.004), 0, 0.385, F + 0.055);
     // leather bracers
-    for (const arm of [R, L]) add(arm.fore, bevelBox(0.12, 0.07, 0.12, M.vestDark, 0.01), 0, -0.07, 0);
+    for (const arm of [R, L]) {
+      add(arm.fore, bevelBox(0.12, 0.07, 0.12, M.vestDark, 0.01), 0, -0.07, 0);
+      // brass buckle stud on the outer face of each leather bracer
+      add(arm.fore, bevelBox(0.02, 0.02, 0.01, M.brassLit, 0.004), arm === R ? -0.063 : 0.063, -0.07, 0.0);
+    }
   }
   if (tier >= 4) {
     // dark iron shoulder pads with rivets + diagonal baldric with gold diamond buckle
@@ -253,14 +304,19 @@ export function createModel(tier = 1) {
   }
   if (tier >= 5) {
     // Master Foreman: gold horned helmet with ruby, red cape with gold trim, gold baldric, red-gold shoulders
-    add(head, taperBox(0.51, 0.43, 0.40, 0.34, 0.10, M.gold), 0, 0.415, -0.01);
-    add(head, bevelBox(0.55, 0.025, 0.47, M.gold, 0.006), 0, 0.365, -0.01);
+    add(head, taperBox(0.51, 0.43, 0.40, 0.34, 0.10, M.goldRich), 0, 0.415, -0.01);
+    add(head, bevelBox(0.55, 0.025, 0.47, M.goldRich, 0.006), 0, 0.365, -0.01);
+    // polished gold brow band + brass rivets around the helmet rim
+    add(head, bevelBox(0.555, 0.008, 0.475, M.brassLit, 0.002), 0, 0.365, -0.01);
+    for (const sx of [-0.2, -0.1, 0.1, 0.2]) add(head, bevelBox(0.016, 0.016, 0.01, M.brassLit, 0.003), sx, 0.365, 0.228);
+    // extra gem stud on the helmet crown front
+    add(head, bevelBox(0.03, 0.03, 0.014, M.ruby, 0.003), 0, 0.44, 0.172, 0, 0, Math.PI / 4);
     [-1, 1].forEach((s) => add(head, cone(0.03, 0.12, M.claw, 5), s * 0.26, 0.44, -0.02, 0, 0, s * -1.1));
     add(head, bevelBox(0.05, 0.045, 0.02, M.ruby, 0.004), 0, 0.385, F + 0.058);
     [-1, 1].forEach((s) => {
       const p = s < 0 ? R.pivot : L.pivot;
       add(p, bevelBox(0.18, 0.075, 0.18, M.cape, 0.014), s * 0.01, 0.035, 0, 0, 0, s * -0.2);
-      add(p, bevelBox(0.185, 0.02, 0.185, M.gold, 0.004), s * 0.01, -0.005, 0, 0, 0, s * -0.2);
+      add(p, bevelBox(0.185, 0.02, 0.185, M.goldRich, 0.004), s * 0.01, -0.005, 0, 0, 0, s * -0.2);
     });
     add(chest, bevelBox(0.05, 0.05, 0.028, M.ruby, 0.004), 0, 0.19, 0.17, 0, 0, Math.PI / 4);
     // heavy brass-studded vest trim
@@ -272,7 +328,7 @@ export function createModel(tier = 1) {
     add(cp, bevelShape([[-0.20, 0], [0.20, 0], [0.25, -0.46], [0.14, -0.41], [0.05, -0.49], [-0.05, -0.42], [-0.15, -0.48], [-0.25, -0.45]], 0.018, M.cape, 0.005), 0, 0, 0);
     [-1, 1].forEach((s) => add(cp, bevelBox(0.02, 0.46, 0.02, M.gold, 0.004), s * 0.21, -0.23, 0, 0, 0, s * 0.1));
     // glowing gold satchel
-    add(chest, bevelBox(0.11, 0.10, 0.06, M.gold, 0.012), -0.15, 0.02, 0.13);
+    add(chest, bevelBox(0.11, 0.10, 0.06, M.goldRich, 0.012), -0.15, 0.02, 0.13);
     add(chest, bevelBox(0.05, 0.03, 0.012, M.lamp, 0.003), -0.15, 0.02, 0.165);
   }
 

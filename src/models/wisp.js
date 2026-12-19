@@ -1,5 +1,32 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=11';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Batch A + Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.40)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
+
 
 // Wisp — floating arcane spirit. Sculpted faceted hero build, Lv 1–5.
 // Hovers above y = 0. Faces +Z.
@@ -14,6 +41,11 @@ export function createModel(tier = 1) {
   const glow = (color, em, inten) => sculptMat(color, { roughness: 0.25, metalness: 0.0, emissive: em, emissiveIntensity: inten, grain: false });
   const M = {
     body: sculptMat(0x4fcbe6, { roughness: 0.35, metalness: 0.05, emissive: 0x1c7fa0, emissiveIntensity: 0.9 }),
+    // PS2/PSP polish: higher-contrast dark smoky-violet/indigo bevels
+    indigo: sculptMat(0x2c2456, { roughness: 0.42, metalness: 0.1, emissive: 0x181040, emissiveIntensity: 0.55 }),
+    indigoLit: sculptMat(0x3e3478, { roughness: 0.38, metalness: 0.1, emissive: 0x241a58, emissiveIntensity: 0.7 }),
+    goldRich: sculptMat(0xf2c64a, { roughness: 0.2, metalness: 0.6, surface: 'brass' }),
+    crystal: glow(0xd8fbff, 0x8fefff, 2.6),
     bodyLit: sculptMat(0x7fe3f6, { roughness: 0.3, metalness: 0.05, emissive: 0x2aa0c4, emissiveIntensity: 1.1 }),
     bodyDark: sculptMat(0x2f9fbe, { roughness: 0.4, metalness: 0.05, emissive: 0x12607c, emissiveIntensity: 0.7 }),
     facet: sculptMat(0xa8f0ff, { roughness: 0.25, metalness: 0.05, emissive: 0x4cc8ea, emissiveIntensity: 1.3 }),
@@ -44,7 +76,9 @@ export function createModel(tier = 1) {
   // Lv 2+ crown band sits at the same centre/height and is wider, so its top and bottom
   // faces were coplanar with this facet plate -> z-fighting flash. Only draw it on Lv 1.
   if (tier < 2) add(core, bevelBox(0.22, 0.05, 0.22, M.bodyLit, 0.012), 0, 0.33, 0);
-  [-1, 1].forEach((s) => add(core, bevelBox(0.05, 0.18, 0.18, M.bodyDark, 0.012), s * 0.34, 0.02, -0.04));
+  [-1, 1].forEach((s) => add(core, bevelBox(0.05, 0.18, 0.18, M.indigo, 0.012), s * 0.34, 0.02, -0.04));
+  // inner glowing core halo
+  halo(core, 0x9ff4ff, 0.46, 0.32, -0.06, 0.16, 0.28);
   add(core, bevelBox(0.16, 0.14, 0.03, M.facet, 0.01), -0.17, 0.20, 0.24, 0, -0.5, 0.3);
   // bright core highlight on top-front
   add(core, bevelBox(0.09, 0.07, 0.02, M.core, 0.006), -0.10, 0.22, 0.30, 0, -0.3, 0.3);
@@ -54,9 +88,11 @@ export function createModel(tier = 1) {
   [-1, 1].forEach((s) => {
     add(core, bevelBox(0.075, 0.17, 0.03, M.eye, 0.006), s * 0.085, -0.02, F + 0.0, 0, s * 0.25, 0);
     add(core, bevelBox(0.03, 0.10, 0.012, M.eyeGlow, 0.003), s * 0.085, -0.03, F + 0.02, 0, s * 0.25, 0);
+    // crisp additive cyan eye glow halo
+    halo(core, 0x8ff0ff, 0.16, 0.5, s * 0.085, -0.03, F + 0.05);
   });
   // small brow plates
-  [-1, 1].forEach((s) => add(core, bevelBox(0.11, 0.035, 0.04, M.bodyDark, 0.008), s * 0.09, 0.10, F - 0.01, 0, s * 0.25, s * -0.12));
+  [-1, 1].forEach((s) => add(core, bevelBox(0.11, 0.035, 0.04, M.indigoLit, 0.008), s * 0.09, 0.10, F - 0.01, 0, s * 0.25, s * -0.12));
 
   // two small floating hand balls
   const hands = [];
@@ -76,7 +112,9 @@ export function createModel(tier = 1) {
   tail.position.set(0, -0.30, -0.02);
   body.add(tail);
   add(tail, cone(0.16, 0.26, M.tail, 6), 0, -0.10, 0, Math.PI, 0, 0);
-  [-1, 0, 1].forEach((i) => add(tail, bevelShape([[-0.04, 0], [0.04, 0], [0.02, -0.16], [-0.01, -0.22]], 0.02, i === 0 ? M.tail : M.tailDark, 0.004), i * 0.09, -0.18, 0.0, 0, 0, i * 0.2));
+  [-1, 0, 1].forEach((i) => add(tail, bevelShape([[-0.04, 0], [0.04, 0], [0.02, -0.16], [-0.01, -0.22]], 0.02, i === 0 ? M.tail : M.indigo, 0.004), i * 0.09, -0.18, 0.0, 0, 0, i * 0.2));
+  // soft cyan glow on the wispy trail tips
+  [-1, 0, 1].forEach((i) => halo(tail, 0x7fe8ff, 0.13, 0.4, i * 0.11, -0.38, 0.02));
 
   // orbiting shards
   const orbit = new THREE.Group();
@@ -102,7 +140,14 @@ export function createModel(tier = 1) {
   // ------------------------------------------------------------------ TIERS
   if (tier >= 2) {
     // faceted runed crown band
-    add(core, bevelBox(0.30, 0.05, 0.30, tier >= 4 ? M.gold : M.violet, 0.01), 0, 0.33, 0);
+    add(core, bevelBox(0.30, 0.05, 0.30, tier >= 4 ? M.goldRich : M.violet, 0.01), 0, 0.33, 0);
+    // gleaming brass/gold filigree band proud of the crown's front & side faces (never coplanar)
+    const fil = tier >= 4 ? M.goldRich : M.gold;
+    add(core, bevelBox(0.20, 0.014, 0.012, fil, 0.003), 0, 0.33, 0.153);
+    [-1, 1].forEach((s) => add(core, bevelBox(0.012, 0.014, 0.20, fil, 0.003), s * 0.153, 0.33, 0));
+    // glowing crystal stud on the crown front
+    add(core, bevelBox(0.03, 0.03, 0.014, M.crystal, 0.003), 0, 0.33, 0.158, 0, 0, Math.PI / 4);
+    halo(core, 0x9ff4ff, 0.09, 0.45, 0, 0.33, 0.18);
     for (const a of [0, 1, 2, 3]) {
       const ang = a * Math.PI / 2 + Math.PI / 4;
       add(core, bevelBox(0.035, 0.035, 0.012, M.core, 0.002), Math.sin(ang) * 0.17, 0.33, Math.cos(ang) * 0.17, 0, ang, Math.PI / 4);
@@ -142,6 +187,7 @@ export function createModel(tier = 1) {
   if (tier >= 5) {
     // Arch-Wisp: ruby-set crown, flame wings, blazing multi-core
     add(core, bevelBox(0.055, 0.06, 0.02, M.ruby, 0.004), 0, 0.40, 0.15, 0, 0, Math.PI / 4);
+    halo(core, 0xff4060, 0.12, 0.4, 0, 0.40, 0.18);
     [-1, 1].forEach((s) => {
       const wing = new THREE.Group();
       wing.position.set(s * 0.34, 0.02, -0.08);
@@ -152,6 +198,11 @@ export function createModel(tier = 1) {
     });
     // second energy ring around the body
     const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.014, 6, 24), M.flame);
+    // glowing crystal studs set on the Lv 5 energy ring
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      add(ring2, new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), i % 2 ? M.crystal : M.purpleLit), Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0);
+    }
     ring2.rotation.x = Math.PI / 2 + 0.35;
     ring2.rotation.z = 0.3;
     body.add(ring2);

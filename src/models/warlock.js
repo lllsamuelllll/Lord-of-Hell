@@ -1,5 +1,32 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=11';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Batch A + Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.40)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
+
 
 // Warlock — dark caster. Sculpted low-poly hero build, Lv 1–5.
 // Tall, thin, floor-length robe, pointed hood. Staff in right hand (-X, viewer's left). Faces +Z.
@@ -11,9 +38,10 @@ export function createModel(tier = 1) {
 
   const glow = (color, em, inten) => sculptMat(color, { roughness: 0.25, metalness: 0.0, emissive: em, emissiveIntensity: inten, grain: false });
   const M = {
-    robe: sculptMat(0x2a2236, SM.CLOTH),
-    robeLit: sculptMat(0x3a2f4a, SM.CLOTH),
-    robeDark: sculptMat(0x1c1726, SM.CLOTH),
+    // PS2/PSP polish: richer velvet contrast
+    robe: sculptMat(0x2e2240, SM.CLOTH),
+    robeLit: sculptMat(0x4a3866, SM.CLOTH),
+    robeDark: sculptMat(0x17111f, SM.CLOTH),
     robeDeep: sculptMat(0x120e1a, SM.CLOTH),
     hoodIn: sculptMat(0x050406, SM.SOCKET),
     eye: glow(0xa8ff3a, 0x7cff1a, 3.0),
@@ -21,6 +49,8 @@ export function createModel(tier = 1) {
     trim: sculptMat(0x6f8a2a, SM.CLOTH),
     trimLit: sculptMat(0x8fb03a, SM.CLOTH),
     gold: sculptMat(0xd9ad48, SM.BRASS),
+    goldRich: sculptMat(0xf0c450, { roughness: 0.2, metalness: 0.6, surface: 'brass' }),
+    orbMetal: sculptMat(0x7dff3a, { roughness: 0.18, metalness: 0.55, emissive: 0x5cff10, emissiveIntensity: 1.9, tex: 'steel', surface: 'steel' }),
     goldDark: sculptMat(0x8a6a26, SM.BRASS),
     iron: sculptMat(0x4a4f58, SM.DARK_METAL),
     ironLit: sculptMat(0x6c7480, SM.DARK_METAL),
@@ -50,7 +80,10 @@ export function createModel(tier = 1) {
   [-1, 1].forEach((s) => add(robe, bevelBox(0.03, 0.50, 0.22, M.robeDark, 0.008), s * 0.23, 0.30, -0.02));
   // belt + buckle
   add(robe, bevelBox(0.42, 0.06, 0.33, M.leather, 0.01), 0, 0.60, 0);
-  add(robe, bevelBox(0.07, 0.06, 0.02, tier >= 3 ? M.trimLit : M.gold, 0.005), 0, 0.60, 0.17);
+  add(robe, bevelBox(0.07, 0.06, 0.02, tier >= 3 ? M.trimLit : M.goldRich, 0.005), 0, 0.60, 0.17);
+  // brass belt clasp studs + brass trim studs along the hem
+  for (const sx of [-0.055, 0.055]) add(robe, bevelBox(0.014, 0.014, 0.008, M.goldRich, 0.003), sx, 0.60, 0.172);
+  for (const sx of [-0.18, -0.09, 0, 0.09, 0.18]) add(robe, bevelBox(0.018, 0.018, 0.01, M.gold, 0.003), sx, 0.028, 0.212 - Math.abs(sx) * 0.06);
 
   // chest / shoulders
   const chest = new THREE.Group();
@@ -61,6 +94,8 @@ export function createModel(tier = 1) {
   add(chest, bevelBox(0.16, 0.22, 0.02, M.robeLit, 0.005), 0, 0.13, 0.17);
   // collar
   add(chest, bevelBox(0.30, 0.05, 0.28, M.robeDark, 0.01), 0, 0.26, 0.01);
+  // gold clasp at the collar
+  add(chest, bevelBox(0.045, 0.04, 0.014, M.goldRich, 0.004), 0, 0.255, 0.152, 0, 0, Math.PI / 4);
 
   // ------------------------------------------------------------------ HEAD / HOOD
   const head = new THREE.Group();
@@ -72,6 +107,8 @@ export function createModel(tier = 1) {
   add(head, cone(0.11, 0.22, M.robe, 4), 0, 0.60, -0.10, -0.35, Math.PI / 4, 0);
   // hood rim framing the face
   add(head, bevelBox(0.44, 0.05, 0.06, M.robeLit, 0.01), 0, 0.33, 0.17);
+  // brass/gold rune studs on the hood brow rim
+  for (const sx of [-0.13, 0, 0.13]) add(head, bevelBox(0.018, 0.018, 0.01, M.goldRich, 0.003), sx, 0.33, 0.203, 0, 0, Math.PI / 4);
   [-1, 1].forEach((s) => add(head, bevelBox(0.05, 0.30, 0.08, M.robeLit, 0.01), s * 0.19, 0.17, 0.16));
   add(head, bevelBox(0.36, 0.04, 0.06, M.robeDark, 0.008), 0, 0.01, 0.17);
   // deep shadowed face
@@ -81,6 +118,8 @@ export function createModel(tier = 1) {
     // inner corners low, outer corners angled up (\  /) = fierce scowl, not a sad droop
     add(head, bevelBox(0.085, 0.05, 0.02, M.eye, 0.004), s * 0.075, 0.18, 0.175, 0, 0, s * 0.25);
     add(head, bevelBox(0.035, 0.025, 0.012, M.eyeCore, 0.002), s * 0.07, 0.18, 0.186, 0, 0, s * 0.25);
+    // crisp arcane-green eye glow halo under the scowling hood
+    halo(head, 0x8cff2a, 0.13, 0.5, s * 0.075, 0.18, 0.2);
   });
 
   // ------------------------------------------------------------------ ARMS (sleeves)
@@ -135,13 +174,15 @@ export function createModel(tier = 1) {
       add(staff, bevelBox(0.06, 0.06, 0.06, M.gold, 0.008), 0, top - 0.06, 0);
     }
     const r = tier >= 5 ? 0.10 : tier >= 3 ? 0.085 : 0.075;
-    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.orb);
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), M.orbMetal);
     orb.position.set(0, top + 0.12, 0);
     staff.add(orb);
     const oc = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.55, 0), M.orbCore);
     oc.position.set(0, top + 0.12, 0.03);
     staff.add(oc);
     staff.userData.orb = orb;
+    // glowing arcane-green halo around the staff tip orb
+    halo(staff, 0x7dff2a, r * 4.2, 0.55, 0, top + 0.12, 0);
     if (tier >= 3) {
       // runed band
       add(staff, bevelBox(0.062, 0.05, 0.062, M.ironDark, 0.006), 0, top - 0.16, 0);
@@ -185,7 +226,8 @@ export function createModel(tier = 1) {
     cp.rotation.x = 0.10;
     chest.add(cp);
     add(cp, bevelShape([[-0.22, 0], [0.22, 0], [0.28, -0.78], [0.16, -0.72], [0.06, -0.82], [-0.04, -0.73], [-0.16, -0.81], [-0.28, -0.76]], 0.02, M.cape, 0.005), 0, 0, 0);
-    for (let i = 0; i < 4; i++) add(cp, bevelBox(0.03, 0.03, 0.01, M.arcane, 0.002), (i % 2 ? 1 : -1) * 0.15, -0.18 - i * 0.15, -0.012, 0, 0, Math.PI / 4);
+    // Lv 5: pink/violet cape rune stripe swapped to gleaming gold (no stray pink on Lv 5)
+    for (let i = 0; i < 4; i++) add(cp, bevelBox(0.03, 0.03, 0.01, tier >= 5 ? M.goldRich : M.arcane, 0.002), (i % 2 ? 1 : -1) * 0.15, -0.18 - i * 0.15, -0.012, 0, 0, Math.PI / 4);
   }
   const offhand = new THREE.Group();
   offhand.position.set(0.0, 0.10, 0.10);
@@ -204,14 +246,14 @@ export function createModel(tier = 1) {
     for (const x of [-0.12, 0, 0.12]) add(head, cone(0.03, x === 0 ? 0.12 : 0.09, M.gold, 4), x, 0.47, 0.12);
     [-1, 1].forEach((s) => add(head, cone(0.04, 0.20, M.obsidian, 5), s * 0.21, 0.50, -0.04, 0, 0, s * -0.7));
     add(head, bevelBox(0.045, 0.045, 0.02, M.orb, 0.003), 0, 0.40, 0.165, 0, 0, Math.PI / 4);
-    [-1, 1].forEach((s) => add(chest, bevelBox(0.10, 0.22, 0.03, M.arcane, 0.005), s * 0.25, 0.08, -0.17));
+    [-1, 1].forEach((s) => add(chest, bevelBox(0.10, 0.22, 0.03, M.orb, 0.005), s * 0.25, 0.08, -0.17));
     book.position.set(0.02, 0.16, 0.16);
     book.rotation.x = -0.5;
     L.hand.add(book);
     add(book, bevelBox(0.20, 0.15, 0.035, M.book, 0.006), 0, 0, 0);
     add(book, bevelBox(0.18, 0.13, 0.02, M.page, 0.004), 0, 0, 0.02);
     add(book, bevelBox(0.012, 0.13, 0.024, M.book, 0.002), 0, 0, 0.022);
-    [-0.05, 0.05].forEach((x) => add(book, bevelBox(0.03, 0.03, 0.01, M.arcane, 0.002), x, 0.01, 0.034, 0, 0, Math.PI / 4));
+    [-0.05, 0.05].forEach((x) => add(book, bevelBox(0.03, 0.03, 0.01, M.orb, 0.002), x, 0.01, 0.034, 0, 0, Math.PI / 4));
     offhand.position.set(0.0, 0.30, 0.18);
   }
 
