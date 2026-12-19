@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=13';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=13';
-import { glowSprite } from './hero-common.js?v=13';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=14';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=14';
+import { glowSprite } from './hero-common.js?v=14';
 
 // ---------------------------------------------------------------------------
 // Lord of Hell — Batch 2 (?v=13): Dungeon Landmarks & Environment

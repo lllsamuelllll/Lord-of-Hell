@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=12';
-import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=12';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=14';
+import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=14';
 
 // Enemy Hero — Knight: armored crusader, kite shield + upright broadsword.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand (sword) at -X, shield (left hand) at +X.
@@ -129,7 +129,10 @@ export function createModel() {
   R.hand.add(sword);
   uprightFrame(sword, [[0, 0, -SH_RZ], [RX.r, 0, 0]]);
   sword.position.set(0, -0.02, 0);
-  sword.rotation.x = -0.12; // slight forward lean from vertical (~83 deg above horizontal)
+  // ?v=14 world-space rule: uprightFrame() makes the grip's local axes = world axes, so a LOCAL
+  // rotateX (multiplied onto the quaternion, never assignment which would wipe the frame) sets the
+  // world blade direction directly: +0.14 rad leans the tip toward +Z -> ~82 deg up, ~8 deg forward.
+  sword.rotateX(0.14);
   add(sword, bevelBox(0.038, 0.15, 0.038, M.leather, 0.006), 0, -0.03, 0);
   for (const gy of [-0.08, -0.03, 0.02]) add(sword, bevelBox(0.043, 0.012, 0.043, M.leatherDark, 0.002), 0, gy, 0);
   add(sword, bevelBox(0.055, 0.04, 0.055, M.gold, 0.008), 0, -0.12, 0);       // pommel

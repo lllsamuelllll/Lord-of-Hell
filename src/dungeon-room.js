@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=13';
-import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=13';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=14';
+import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom, createBuildScaffold } from './models/rooms.js?v=14';
+import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=14';
 
 export const TILE_SIZE = 1.6;
 export const GRID_SIZE = 7; // 7x7 dungeon room
@@ -244,24 +245,7 @@ export function buildDungeonRoom() {
     torches.push({ flame, light, baseIntensity: 14, phase: Math.random() * 10 });
   }
 
-  // 5. Small gold pile prop in back-right corner
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.26, metalness: 0.95, envMapIntensity: 1.5 });
-  const coinGeo = new THREE.BoxGeometry(0.22, 0.08, 0.22);
-  const goldGroup = new THREE.Group();
-  goldGroup.position.set(3.2, 0.04, -3.2);
-  const coinOffsets = [
-    [0, 0, 0], [0.22, 0, 0.08], [-0.2, 0, 0.16], [0.06, 0, -0.22],
-    [0.04, 0.08, 0.02], [-0.14, 0.08, 0.06], [0.14, 0.08, -0.1], [0, 0.16, 0],
-  ];
-  for (const [cx, cy, cz] of coinOffsets) {
-    const c = new THREE.Mesh(coinGeo, goldMat);
-    c.position.set(cx, cy, cz);
-    c.rotation.y = (cx + cz) * 3;
-    c.castShadow = true;
-    c.receiveShadow = true;
-    goldGroup.add(c);
-  }
-  group.add(goldGroup);
+  // 5. (v14) old small gold pile replaced by the furnished Vault in the back-right corner
 
   // 6. Batch 2 (?v=13): upgraded dungeon landmarks & terrain in the room
   const animated = [];
@@ -287,37 +271,8 @@ export function buildDungeonRoom() {
   // Gold-vein rock: front-left corner + east edge back
   const gv1 = createGoldVeinRock(1.5); gv1.position.set(-3 * 1.6, -0.06, edgeOut); gv1.rotation.y = 0.3; group.add(gv1);
   const gv2 = createGoldVeinRock(1.4); gv2.position.set(edgeOut, -0.06, -3 * 1.6 + 0.2); gv2.rotation.y = -0.5; group.add(gv2);
-  // Dug (rough earthen) floor patch near the front-right, showing dug vs claimed tiles
-  {
-    const dugMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, metalness: 0.0 });
-    const dugGeo = createChamferedBoxGeometry(1.0, 0.05);
-    const spots = [[2, 3], [3, 3], [3, 2]];
-    const dug = new THREE.InstancedMesh(dugGeo, dugMat, spots.length);
-    dug.receiveShadow = true;
-    spots.forEach(([gx, gz], i) => {
-      dummy.position.set(gx * TILE_SIZE, -0.05, gz * TILE_SIZE);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(TILE_SIZE - 0.05, 0.14, TILE_SIZE - 0.05);
-      dummy.updateMatrix();
-      dug.setMatrixAt(i, dummy.matrix);
-      dug.setColorAt(i, new THREE.Color(i % 2 ? 0x4a372c : 0x3a2b24));
-    });
-    group.add(dug);
-    const rubGeo = createChamferedBoxGeometry(1.0, 0.12);
-    const rubMats = [new THREE.MeshStandardMaterial({ color: 0x3a3032, roughness: 0.95 }), new THREE.MeshStandardMaterial({ color: 0x4a372c, roughness: 0.95 })];
-    for (let i = 0; i < 9; i++) {
-      const [gx, gz] = spots[i % 3];
-      const rb = new THREE.Mesh(rubGeo, rubMats[i % 2]);
-      const sz = 0.14 + ((i * 37) % 10) / 70;
-      rb.scale.set(sz, sz * 0.6, sz);
-      rb.position.set(gx * TILE_SIZE + (((i * 53) % 100) / 100 - 0.5) * 1.1, 0.05, gz * TILE_SIZE + (((i * 29) % 100) / 100 - 0.5) * 1.1);
-      rb.rotation.set(0.1 * i, i * 0.8, 0.05 * i);
-      rb.castShadow = true;
-      group.add(rb);
-    }
-  }
   // Floor braziers: front-left and right side
-  for (const [bx, bz] of [[-4.3, 3.9], [4.4, 0.6]]) {
+  for (const [bx, bz] of [[-0.2, 4.6], [-1.9, -4.45]]) {
     const b = createBrazier(0.9);
     b.group.position.set(bx, 0, bz);
     group.add(b.group);
@@ -332,9 +287,26 @@ export function buildDungeonRoom() {
     animated.push(wt.userData.update);
   }
 
+  // 7. Batch 3 (?v=14): furnished rooms in the corners + construction scaffold.
+  // Kept along the edges so the centre floor stays clear for the 7 monsters.
+  const obstacles = [];
+  const placeRoom = (r, x, z, ry, sc, spots) => {
+    r.group.position.set(x, 0, z);
+    r.group.rotation.y = ry;
+    r.group.scale.setScalar(sc);
+    group.add(r.group);
+    animated.push(r.update);
+    for (const [ox, oz, rad] of spots) obstacles.push({ x: x + ox, z: z + oz, radius: rad });
+  };
+  placeRoom(createDenRoom(), -3.75, 2.55, Math.PI / 2, 0.8, [[0, -0.5, 1.35]]);          // west edge
+  placeRoom(createHatcheryRoom(), 3.85, 1.3, -Math.PI / 2, 0.78, [[0, 0, 1.3]]);         // east edge
+  placeRoom(createTrainingRoom(), 1.55, -3.95, 0, 0.78, [[-0.3, 0.1, 1.2]]);              // north edge
+  placeRoom(createVaultRoom(), 4.0, -3.7, 0, 0.72, [[0, 0, 1.15]]);                      // back-right corner
+  placeRoom(createBuildScaffold(), 3.95, 3.95, -Math.PI / 4, 0.85, [[0, 0, 0.75]]);       // front-right, under construction
+
   return {
     group,
-    pillars: pillarMeshes,
+    pillars: [...pillarMeshes, ...obstacles],
     torches,
     animated,
     update(t) {
