@@ -41,7 +41,9 @@ export function createModel(tier = 1) {
   orb.castShadow = true;
   core.add(orb);
   // facet plates to catch light
-  add(core, bevelBox(0.22, 0.05, 0.22, M.bodyLit, 0.012), 0, 0.33, 0);
+  // Lv 2+ crown band sits at the same centre/height and is wider, so its top and bottom
+  // faces were coplanar with this facet plate -> z-fighting flash. Only draw it on Lv 1.
+  if (tier < 2) add(core, bevelBox(0.22, 0.05, 0.22, M.bodyLit, 0.012), 0, 0.33, 0);
   [-1, 1].forEach((s) => add(core, bevelBox(0.05, 0.18, 0.18, M.bodyDark, 0.012), s * 0.34, 0.02, -0.04));
   add(core, bevelBox(0.16, 0.14, 0.03, M.facet, 0.01), -0.17, 0.20, 0.24, 0, -0.5, 0.3);
   // bright core highlight on top-front

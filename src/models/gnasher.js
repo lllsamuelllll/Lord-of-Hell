@@ -125,7 +125,9 @@ export function createModel(tier = 1) {
   [-0.15, -0.05, 0.05, 0.15].forEach((x, i) => {
     add(head, bevelBox(0.045, 0.06, 0.03, M.tooth, 0.006), x, 0.205, F + 0.03);
   });
-  [-0.10, 0.10].forEach((x) => add(head, cone(0.022, 0.055, M.tooth, 4), x, 0.225, F + 0.028, Math.PI, 0, 0));
+  // upper fangs: lengthened upward and raised so their bases root into the top of the
+  // mouth / upper lip (they used to float in the mouth gap), set slightly deeper back
+  [-0.10, 0.10].forEach((x) => add(head, cone(0.022, 0.085, M.tooth, 4), x, 0.238, F + 0.024, Math.PI, 0, 0));
   // chin
   add(head, bevelBox(0.40, 0.05, 0.12, M.armorDark, 0.012), 0, 0.025, F + 0.03);
 

@@ -78,8 +78,9 @@ export function createModel(tier = 1) {
   add(head, bevelBox(0.34, 0.28, 0.04, M.hoodIn, 0.006), 0, 0.17, 0.15);
   // fierce glowing toxic-green eyes
   [-1, 1].forEach((s) => {
-    add(head, bevelBox(0.085, 0.05, 0.02, M.eye, 0.004), s * 0.075, 0.18, 0.175, 0, 0, s * -0.25);
-    add(head, bevelBox(0.035, 0.025, 0.012, M.eyeCore, 0.002), s * 0.07, 0.18, 0.186, 0, 0, s * -0.25);
+    // inner corners low, outer corners angled up (\  /) = fierce scowl, not a sad droop
+    add(head, bevelBox(0.085, 0.05, 0.02, M.eye, 0.004), s * 0.075, 0.18, 0.175, 0, 0, s * 0.25);
+    add(head, bevelBox(0.035, 0.025, 0.012, M.eyeCore, 0.002), s * 0.07, 0.18, 0.186, 0, 0, s * 0.25);
   });
 
   // ------------------------------------------------------------------ ARMS (sleeves)
@@ -189,7 +190,9 @@ export function createModel(tier = 1) {
   const offhand = new THREE.Group();
   offhand.position.set(0.0, 0.10, 0.10);
   L.hand.add(offhand);
-  if (tier >= 4) {
+  if (tier === 4) {
+    // Lv 4 only: at Lv 5 the floating grimoire replaces the offhand spark, and the pink
+    // spark sitting above the book on the shoulder read as a stray blob
     const spark = new THREE.Mesh(new THREE.IcosahedronGeometry(tier >= 5 ? 0.07 : 0.05, 0), tier >= 5 ? M.arcane : M.orb);
     offhand.add(spark);
     offhand.userData.spark = spark;

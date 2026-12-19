@@ -241,9 +241,13 @@ export function createModel(tier = 1) {
     const hand = new THREE.Group();
     hand.position.set(0, -0.20, 0);
     fore.add(hand);
-    add(hand, bevelBox(0.10, 0.08, 0.07, M.bone, 0.014), 0, -0.03, 0);
-    for (const kx of [-0.033, -0.011, 0.011, 0.033]) add(hand, bevelBox(0.018, 0.06, 0.022, M.boneLit, 0.004), kx, -0.085, 0.02, 0.35, 0, 0);
-    add(hand, bevelBox(0.022, 0.05, 0.022, M.boneDark, 0.004), -side * 0.055, -0.05, 0.02, 0.3, 0, 0);
+    if (side > 0) {
+      // left hand (shield): unchanged open skeletal hand
+      add(hand, bevelBox(0.10, 0.08, 0.07, M.bone, 0.014), 0, -0.03, 0);
+      for (const kx of [-0.033, -0.011, 0.011, 0.033]) add(hand, bevelBox(0.018, 0.06, 0.022, M.boneLit, 0.004), kx, -0.085, 0.02, 0.35, 0, 0);
+      add(hand, bevelBox(0.022, 0.05, 0.022, M.boneDark, 0.004), -side * 0.055, -0.05, 0.02, 0.3, 0, 0);
+    }
+    // right (sword) hand is rebuilt as a closed bone fist around the grip, in the sword block below
     return { pivot, fore, hand };
   }
   const R = makeArm(-1);
@@ -262,6 +266,30 @@ export function createModel(tier = 1) {
     const big = tier >= 3;
     const bladeLen = tier >= 5 ? 0.62 : big ? 0.50 : 0.40;
     const bladeW = tier >= 5 ? 0.075 : big ? 0.065 : 0.052;
+    // closed skeletal fist gripping the leather grip (built in the sword frame,
+    // +Y along the hilt, so it stays locked around the grip in idle, walk and attack)
+    {
+      const fist = new THREE.Group();
+      fist.position.set(0, 0.055, 0);
+      w.add(fist);
+      // wrist bones connecting the fist back to the forearm
+      add(fist, bevelBox(0.03, 0.09, 0.03, M.bone, 0.006), -0.012, 0.03, -0.075, 0.9, 0, 0);
+      add(fist, bevelBox(0.026, 0.09, 0.026, M.boneDark, 0.006), 0.018, 0.03, -0.075, 0.9, 0, 0);
+      // palm / carpal block behind the grip
+      add(fist, bevelBox(0.10, 0.10, 0.045, M.bone, 0.012), 0, 0.0, -0.046);
+      // knuckle ridge along the outer side
+      add(fist, bevelBox(0.034, 0.096, 0.062, M.boneLit, 0.01), -0.054, 0.0, -0.012);
+      // four curled bone fingers wrapping around the front of the grip
+      [-0.036, -0.012, 0.012, 0.036].forEach((y) => {
+        add(fist, bevelBox(0.026, 0.02, 0.056, M.bone, 0.005), -0.044, y, 0.016);        // outer segment
+        add(fist, bevelBox(0.062, 0.02, 0.026, M.boneLit, 0.005), -0.012, y, 0.04);      // front segment over the grip
+        add(fist, bevelBox(0.024, 0.02, 0.032, M.bone, 0.005), 0.03, y, 0.026, 0, 0, 0.5); // curled fingertip
+      });
+      // curled bone thumb closing over the top/inside of the grip
+      add(fist, bevelBox(0.032, 0.04, 0.05, M.boneDark, 0.008), 0.052, 0.026, -0.024);
+      add(fist, bevelBox(0.03, 0.024, 0.06, M.bone, 0.007), 0.04, 0.046, 0.01, -0.25, 0, 0.35);
+      add(fist, bevelBox(0.042, 0.022, 0.028, M.boneLit, 0.006), 0.008, 0.05, 0.038);
+    }
     // grip + pommel
     add(w, bevelBox(0.035, 0.13, 0.035, M.leather, 0.006), 0, 0.05, 0);
     for (const gy of [0.02, 0.06, 0.10]) add(w, bevelBox(0.04, 0.012, 0.04, M.woodDark, 0.002), 0, gy, 0);
