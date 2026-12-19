@@ -1,5 +1,31 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=10';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.3, 'rgba(255,190,90,0.45)');
+    grad.addColorStop(1, 'rgba(255,120,30,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
 
 // Option 3 — Goblin, "Scrappy Dungeon Fighter". Detailed sculpted low-poly build.
 // Convention: character faces +Z. The character's RIGHT hand (cleaver) is at -X,
@@ -35,9 +61,12 @@ export function createModel(tier = 1) {
     wrap: sculptMat(0x3b2c23, SM.LEATHER),
     wrapLit: sculptMat(0x503d2e, SM.LEATHER),
     cord: sculptMat(0x6b5436, SM.CLOTH),
-    steel: sculptMat(0x7a848f, SM.STEEL),
-    steelMid: sculptMat(0x8f99a3, SM.STEEL),
-    edge: sculptMat(0xe0e7ef, SM.STEEL_EDGE),
+    steel: sculptMat(0xa9b3bd, { ...SM.STEEL, surface: 'steel' }),
+    steelMid: sculptMat(0xbcc5ce, { ...SM.STEEL, surface: 'steel' }),
+    edge: sculptMat(0xf1f5f9, { ...SM.STEEL_EDGE, metalness: 0.5, roughness: 0.22 }),
+    bladeSteel: sculptMat(0xc2cad2, { roughness: 0.34, metalness: 0.35, tex: 'steel', surface: 'steel' }),
+    gripLeather: sculptMat(0x4a2f1e, SM.LEATHER),
+    gripWrap: sculptMat(0x2e1d12, SM.LEATHER),
     spine: sculptMat(0x454b52, SM.DARK_METAL),
     iron: sculptMat(0x6e767e, SM.DARK_METAL),
     hole: sculptMat(0x0a0807, SM.SOCKET),
@@ -146,6 +175,9 @@ export function createModel(tier = 1) {
   add(chest, bevelBox(0.075, 0.046, 0.034, M.belt, 0.004), -0.005, 0.05, 0.198);
   add(chest, bevelBox(0.012, 0.06, 0.04, M.brass, 0.003), -0.005, 0.05, 0.20);   // prong
   add(chest, bevelBox(0.022, 0.075, 0.03, M.strap, 0.005), 0.085, 0.05, 0.19);   // keeper loop
+  // PS2/PSP bling: hammered brass corner studs on the buckle + brass belt studs
+  for (const [bx, by] of [[-0.052, 0.03], [0.042, 0.03], [-0.052, -0.03], [0.042, -0.03]]) add(chest, bevelBox(0.014, 0.014, 0.008, M.brass, 0.003), bx - 0.005, 0.05 + by, 0.214);
+  for (const sx of [-0.13, -0.19, 0.13]) add(chest, bevelBox(0.016, 0.016, 0.008, M.brass, 0.003), sx, 0.05, 0.188);
   // belt pouch on character's left hip (+X)
   add(chest, bevelBox(0.09, 0.10, 0.07, M.vestLit, 0.012), 0.24, 0.02, 0.07);
   add(chest, bevelBox(0.095, 0.035, 0.075, M.strap, 0.008), 0.24, 0.065, 0.07);
@@ -186,6 +218,7 @@ export function createModel(tier = 1) {
     add(head, bevelBox(0.13, 0.008, 0.03, M.glow, 0.002), s * 0.115, 0.162, F + 0.022); // warm amber bounce on lower rim
     add(head, bevelBox(0.100, 0.096, 0.03, M.glow, 0.006), s * 0.115, 0.232, F + 0.022);
     // crisp black slit pupil + small hot glint
+    halo(head, tier >= 4 ? 0xffb030 : 0xffa028, 0.15, 0.38, s * 0.115, 0.232, F + 0.05);
     add(head, bevelBox(0.026, 0.074, 0.012, M.hole, 0.003), s * 0.112, 0.230, F + 0.039);
     add(head, bevelBox(0.014, 0.016, 0.008, M.core, 0.002), s * 0.100, 0.256, F + 0.041);
     // dark brow-shadow rim along the top of the eye
@@ -308,8 +341,8 @@ export function createModel(tier = 1) {
     hg.rotation.z = tilt;   // tip droops outward-down
     w.add(hg);
     // wrapped leather grip with wrap bands + brass pommel + riveted bolster
-    add(hg, bevelBox(0.16, 0.05, 0.05, M.wood, 0.008), -0.07, 0, 0);
-    for (const gx of [-0.03, -0.07, -0.11]) add(hg, bevelBox(0.014, 0.056, 0.056, M.woodDark, 0.003), gx, 0, 0);
+    add(hg, bevelBox(0.16, 0.05, 0.05, M.gripLeather, 0.008), -0.07, 0, 0);
+    for (const gx of [-0.03, -0.07, -0.11]) add(hg, bevelBox(0.014, 0.056, 0.056, M.gripWrap, 0.003), gx, 0, 0);
     add(hg, bevelBox(0.03, 0.062, 0.062, M.brass, 0.006), -0.165, 0, 0);
     add(hg, bevelBox(0.035, 0.075, 0.07, M.spine, 0.006), 0.02, 0, 0);   // bolster
     for (const sz of [-1, 1]) add(hg, bevelBox(0.016, 0.016, 0.006, M.brass, 0.003), 0.02, 0, sz * 0.037);
@@ -324,7 +357,7 @@ export function createModel(tier = 1) {
     const blade = new THREE.Group();
     blade.position.set(-0.0, 0, 0);
     hg.add(blade);
-    blade.add(bevelShape(outline, 0.03, M.steel, 0.006, [hole]));
+    blade.add(bevelShape(outline, 0.03, M.bladeSteel, 0.006, [hole]));
     // notched cutting edge: bright honed strip with small notches
     blade.add(bevelShape([
       [0.03, -0.12], [-0.10, -0.148], [-0.12, -0.13], [-0.14, -0.156], [-0.34, -0.20], [-0.40, -0.17],
@@ -352,7 +385,7 @@ export function createModel(tier = 1) {
     hg.rotation.y = -0.35;   // angle forward
     w.add(hg);
     // wrapped leather grip + pommel
-    add(hg, bevelBox(0.13, 0.045, 0.045, M.woodDark, 0.007), -0.075, 0, 0);
+    add(hg, bevelBox(0.13, 0.045, 0.045, M.gripLeather, 0.007), -0.075, 0, 0);
     for (const gx of [-0.04, -0.075, -0.11]) add(hg, bevelBox(0.012, 0.05, 0.05, M.cord, 0.003), gx, 0, 0);
     add(hg, bevelBox(0.03, 0.06, 0.06, M.iron, 0.006), -0.155, 0, 0);
     // wide notched iron crossguard
@@ -366,7 +399,7 @@ export function createModel(tier = 1) {
       [0.31, -0.03], [0.29, -0.055], [0.26, -0.04], [0.23, -0.065], [0.20, -0.045],
       [0.17, -0.07], [0.14, -0.05], [0.11, -0.07], [0.08, -0.055], [0.015, -0.065],
     ];
-    hg.add(bevelShape(outline, 0.026, M.steel, 0.005));
+    hg.add(bevelShape(outline, 0.026, M.bladeSteel, 0.005));
     // central ridge / fuller
     hg.add(bevelShape([[0.03, -0.006], [0.34, -0.004], [0.36, 0.0], [0.33, 0.006], [0.03, 0.01]], 0.034, M.edge, 0.002));
     hg.add(bevelShape([[0.03, -0.03], [0.25, -0.028], [0.25, -0.018], [0.03, -0.02]], 0.03, M.steelMid, 0.002));
@@ -392,8 +425,10 @@ export function createModel(tier = 1) {
     add(R.pivot, bevelBox(0.25, 0.035, 0.26, ironLit, 0.008), -0.05, -0.02, 0, 0, 0, 0.35);
     add(R.pivot, bevelBox(0.20, 0.03, 0.21, ironLit, 0.008), -0.05, 0.10, 0, 0, 0, 0.35);
     add(R.pivot, cone(0.025, 0.07, spike, 4), -0.06, 0.11, 0, 0, 0, 0.3);
+    for (const rx of [-0.13, 0.03]) for (const rz of [-0.09, 0.09]) add(R.pivot, bevelBox(0.018, 0.018, 0.01, brass, 0.003), -0.05 + rx, 0.04 + 0.056 - rx * 0.0, rz, 0, 0, 0.35);
     for (const arm of [R, L]) {
       add(arm.fore, bevelBox(0.18, 0.09, 0.18, iron, 0.012), 0, -0.095, 0);
+      for (const sz of [-1, 1]) add(arm.fore, bevelBox(0.018, 0.018, 0.008, brass, 0.003), sz * 0.092, -0.095, 0);
       for (const a of [-0.03, 0.025]) for (const sx of [-0.05, 0.05]) add(arm.fore, cone(0.018, 0.05, spike, 4), sx, -0.095 + a, 0.10, Math.PI / 2, 0, 0);
     }
 
@@ -407,6 +442,9 @@ export function createModel(tier = 1) {
       add(chest, bevelBox(0.40, 0.24, 0.03, leather, 0.008), 0, 0.30, 0.19);
       for (const [sx, sy] of [[-0.16, 0.38], [0.16, 0.38], [-0.16, 0.22], [0.16, 0.22]]) add(chest, bevelBox(0.025, 0.025, 0.012, brass, 0.004), sx, sy, 0.21);
       add(chest, bevelBox(0.04, 0.24, 0.035, iron, 0.006), 0, 0.30, 0.205);
+      for (const sx of [-0.12, -0.04, 0.04, 0.12]) add(head, bevelBox(0.016, 0.016, 0.01, brass, 0.003), sx, 0.47, 0.198);
+      for (const s of [-1, 1]) for (const sz of [-0.1, 0.1]) add(head, bevelBox(0.01, 0.016, 0.016, brass, 0.003), s * 0.2, 0.5, -0.015 + sz);
+      add(chest, bevelBox(0.06, 0.045, 0.014, brass, 0.005), 0, 0.30, 0.226);
     }
     if (tier >= 4) {
       // twin-horned war helm spikes, spiked steel pauldrons on both shoulders, crimson-brown sash
@@ -414,6 +452,7 @@ export function createModel(tier = 1) {
         add(head, cone(0.03, 0.12, ironDark, 4), s * 0.29, 0.63, -0.05, 0, 0, s * -1.1);
         add(s < 0 ? R.pivot : L.pivot, bevelBox(0.22, 0.10, 0.23, ironDark, 0.02), s * 0.01, 0.03, 0, 0, 0, s * -0.2);
         add(s < 0 ? R.pivot : L.pivot, cone(0.03, 0.12, spike, 4), s * 0.09, 0.11, 0, 0, 0, s * -0.6);
+        for (const rz of [-0.08, 0.08]) add(s < 0 ? R.pivot : L.pivot, bevelBox(0.016, 0.016, 0.008, brass, 0.003), s * 0.01 + s * 0.1, 0.035, rz);
       });
       add(chest, bevelBox(0.46, 0.07, 0.03, sash, 0.006), 0, 0.13, 0.2, 0, 0, 0.55);
     }
@@ -421,10 +460,17 @@ export function createModel(tier = 1) {
       // Goblin Warlord: crowned iron warhelm, trophy pauldrons, ragged crimson cape
       add(head, bevelBox(0.43, 0.035, 0.38, brass, 0.008), 0, 0.555, -0.015);
       for (const sx of [-0.14, 0, 0.14]) add(head, cone(0.028, sx === 0 ? 0.10 : 0.07, brass, 4), sx, 0.60, 0.15);
+      for (const sx of [-0.07, 0.07]) add(head, bevelBox(0.016, 0.016, 0.01, sculptMat(0xf0cc6a, SM.BRASS), 0.003), sx, 0.555, 0.178);
+      // crimson waist sash with gold clasp over the belt
+      add(chest, bevelBox(0.50, 0.05, 0.385, sash, 0.008), 0, 0.105, 0);
+      add(chest, bevelBox(0.07, 0.06, 0.02, brass, 0.006), -0.06, 0.105, 0.2);
+      add(chest, bevelBox(0.04, 0.03, 0.012, sculptMat(0x3a1214, SM.CLOTH), 0.003), -0.06, 0.105, 0.212);
       [-1, 1].forEach((s) => {
         const p = s < 0 ? R.pivot : L.pivot;
         add(p, bevelBox(0.10, 0.09, 0.10, sculptMat(0xd8cbaa, SM.BONE), 0.018), s * 0.06, 0.13, -0.02);
         [-1, 1].forEach((q) => add(p, bevelBox(0.022, 0.022, 0.01, ironDark, 0.002), s * 0.06 + q * 0.025, 0.14, 0.035));
+        // gold-trimmed shoulder spike rising behind the trophy skull
+        add(p, cone(0.024, 0.11, brass, 4), s * 0.06, 0.22, -0.06, -0.35, 0, s * -0.3);
       });
       const cp = new THREE.Group();
       cp.position.set(0, 0.40, -0.17);

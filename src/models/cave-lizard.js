@@ -1,5 +1,31 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.3, 'rgba(255,190,90,0.45)');
+    grad.addColorStop(1, 'rgba(255,120,30,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=10';
 
 // Option 2 — Cave Lizard, "Agile Dungeon Reptile". Hero sculpt pass.
 // Compact, stocky, hunched quadruped with a chunky armored head, big slit-pupil
@@ -15,12 +41,12 @@ export function createModel(tier = 1) {
   const M = {
     scale: sculptMat(0x3d4846, SM.SKIN),
     scaleLit: sculptMat(0x515d59, SM.SKIN),
-    scaleDark: sculptMat(0x2a3331, SM.SKIN),
+    scaleDark: sculptMat(0x232b29, SM.SKIN),
     scaleDeep: sculptMat(0x1c2322, SM.SKIN),
-    plate: sculptMat(0x465250, SM.SKIN),
-    plateLit: sculptMat(0x5a6662, SM.SKIN),
+    plate: sculptMat(0x3f4a46, { ...SM.SKIN, surface: 'leather', roughness: 0.8 }),
+    plateLit: sculptMat(0x647069, { ...SM.SKIN, surface: 'leather', roughness: 0.74 }),
     belly: sculptMat(0x9c8b5c, SM.SKIN),
-    bellyLit: sculptMat(0xb8a674, SM.SKIN),
+    bellyLit: sculptMat(0xc9b783, SM.SKIN),
     bellyDark: sculptMat(0x74663f, SM.SKIN),
     spine: sculptMat(0xa89f78, SM.BONE),
     spineLit: sculptMat(0xc6bd94, SM.BONE),
@@ -135,6 +161,7 @@ export function createModel(tier = 1) {
     add(head, eye, s * 0.256, 0.16, 0.135, 0, s * -0.12, 0);
     // hot core
     add(head, bevelBox(0.02, 0.11, 0.075, M.core, 0.003), s * 0.272, 0.165, 0.138, 0, s * -0.12, 0);
+    halo(head, tier >= 4 ? 0xffa028 : 0xffb43a, 0.2, 0.42, s * 0.30, 0.16, 0.14);
     // dark vertical slit pupil
     add(head, bevelBox(0.012, 0.13, 0.022, M.pupil, 0.002), s * 0.283, 0.162, 0.14, 0, s * -0.12, 0);
     // cheek armor
@@ -262,6 +289,7 @@ export function createModel(tier = 1) {
         [-1, 1].forEach((s) => add(torso, bevelBox(0.13, 0.05, 0.10, i % 2 ? iron : ironLit, 0.012), s * 0.15, 0.69 - i * 0.006, z, 0, 0, s * -0.25));
       }
       [-1, 1].forEach((s) => add(torso, bevelBox(0.16, 0.10, 0.22, iron, 0.02), s * 0.33, 0.55, 0.18, 0, 0, s * -0.35));
+      for (let i = 0; i < 5; i += 2) { const z = 0.24 - i * 0.11; [-1, 1].forEach((s) => add(torso, bevelBox(0.018, 0.014, 0.018, sculptMat(0xc9a04e, SM.BRASS), 0.003), s * 0.15, 0.722 - i * 0.006, z)); }
       [0.24, 0.40].forEach((z) => [-1, 1].forEach((s) => add(head, cone(0.02, 0.08, boneLit, 4), s * 0.17, -0.10, z, Math.PI, 0, 0)));
     }
     if (tier >= 4) {
@@ -272,6 +300,12 @@ export function createModel(tier = 1) {
         [-1, 1].forEach((s) => add(torso, bevelBox(0.018, 0.02, 0.10, magma, 0.003), s * 0.085, 0.70 - i * 0.006, z));
       }
       [-1, 1].forEach((s) => add(head, cone(0.035, 0.16, horn, 5), s * 0.17, 0.42, -0.08, -0.5, 0, s * -0.35));
+      // riveted iron-and-brass collar harness around the neck base
+      add(neck, bevelBox(0.42, 0.05, 0.05, iron, 0.01), 0, 0.21, -0.07);
+      [-1, 1].forEach((s) => add(neck, bevelBox(0.04, 0.15, 0.05, iron, 0.008), s * 0.215, 0.08, -0.05));
+      const brass = sculptMat(0xc9a04e, SM.BRASS);
+      [-1, 1].forEach((s) => add(neck, bevelBox(0.022, 0.022, 0.012, brass, 0.003), s * 0.12, 0.238, -0.07));
+      add(neck, bevelBox(0.05, 0.04, 0.014, brass, 0.004), 0, 0.235, -0.066);
       const tip = tailSegs[tailSegs.length - 1];
       add(tip, bevelBox(0.16, 0.16, 0.16, obsidian, 0.03), 0, 0.02, -0.13);
       for (let k = 0; k < 4; k++) {
@@ -291,7 +325,10 @@ export function createModel(tier = 1) {
         const h = 0.22 - i * 0.025;
         add(torso, bevelShape([[-0.05, 0], [0.05, 0], [0.035, h * 0.6], [-0.01, h], [-0.05, h * 0.5]], 0.05, obsidian, 0.006), 0, 0.80 - Math.max(0, -z) * 0.05, z, 0, Math.PI / 2, 0);
         add(torso, bevelBox(0.02, h * 0.6, 0.055, magma, 0.003), 0, 0.80 + h * 0.35 - Math.max(0, -z) * 0.05, z, -0.1, 0, 0);
+        add(torso, cone(0.022, 0.05, magma, 4), -0.008, 0.80 + h * 0.78 - Math.max(0, -z) * 0.05, z - 0.012, -0.35, 0, 0);
       }
+      const brass5 = sculptMat(0xd9ad48, SM.BRASS);
+      [-1, 1].forEach((s) => add(torso, bevelBox(0.17, 0.018, 0.23, brass5, 0.004), s * 0.335, 0.606, 0.18, 0, 0, s * -0.35));
       [-1, 1].forEach((s) => add(head, cone(0.03, 0.12, boneLit, 5), s * 0.10, 0.40, 0.12, -0.3, 0, s * -0.2));
     }
   }

@@ -1,5 +1,31 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=8';
+
+// Soft additive glow halo (same PS2/PSP polish as the approved Skeleton).
+let glowTexCache = null;
+function glowSprite(color, size, opacity = 0.6) {
+  if (!glowTexCache) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.3, 'rgba(255,190,90,0.45)');
+    grad.addColorStop(1, 'rgba(255,120,30,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowTexCache = new THREE.CanvasTexture(c);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  sp.scale.setScalar(size);
+  return sp;
+}
+function halo(parent, color, size, opacity, x, y, z) {
+  const h = glowSprite(color, size, opacity);
+  h.position.set(x, y, z);
+  parent.add(h);
+  return h;
+}
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=10';
 
 // Gnasher — Lv 3 Heavy Bruiser (size reference on the Level 1 starter sheet).
 // Sculpted low-poly hero build: chunky crimson-orange blocky brute, big square
@@ -15,8 +41,8 @@ export function createModel(tier = 1) {
 
   const M = {
     skin: sculptMat(0xd8552a, SM.SKIN),
-    skinLit: sculptMat(0xe8663a, SM.SKIN),
-    skinDark: sculptMat(0xb03f20, SM.SKIN),
+    skinLit: sculptMat(0xf0764a, SM.SKIN),
+    skinDark: sculptMat(0x9c351a, SM.SKIN),
     armor: sculptMat(0x7e2420, SM.LEATHER),
     armorLit: sculptMat(0x94302a, SM.LEATHER),
     armorDark: sculptMat(0x5e1a18, SM.LEATHER),
@@ -114,6 +140,7 @@ export function createModel(tier = 1) {
     add(head, bevelBox(0.18, 0.17, 0.03, M.eyeWhite, 0.005), s * 0.155, 0.35, F + 0.014);
     add(head, bevelBox(0.075, 0.11, 0.02, M.pupil, 0.003), s * 0.135, 0.345, F + 0.03);
     add(head, bevelBox(0.022, 0.026, 0.01, M.eyeWhite, 0.002), s * 0.12, 0.375, F + 0.041); // glint
+    halo(head, 0xffb050, 0.2, 0.22, s * 0.155, 0.35, F + 0.05);
   });
 
   // heavy underbite jaw: protruding dark-red jaw block
@@ -199,6 +226,7 @@ export function createModel(tier = 1) {
       add(fore, bevelBox(0.245, 0.11, 0.245, ironDark, 0.016), 0, -0.075, 0);
       add(fore, bevelBox(0.255, 0.022, 0.255, iron, 0.005), 0, -0.03, 0);
       [-0.06, 0, 0.06].forEach((sx) => add(fore, bevelBox(0.028, 0.028, 0.018, ironLit, 0.004), sx, -0.08, 0.126));
+      add(fore, bevelBox(0.25, 0.012, 0.25, ironLit, 0.003), 0, -0.125, 0);
     }
 
     if (tier >= 3) {
@@ -213,6 +241,7 @@ export function createModel(tier = 1) {
         add(leg, bevelBox(0.31, 0.022, 0.32, iron, 0.005), 0, -0.168, 0.01);
         [-1, 1].forEach((s) => add(leg, cone(0.026, 0.08, spike, 4), s * 0.165, -0.225, 0.03, 0, 0, s * -Math.PI / 2));
         add(leg, cone(0.026, 0.08, spike, 4), 0, -0.225, 0.185, Math.PI / 2, 0, 0);
+        for (const sx of [-0.09, 0.09]) add(leg, bevelBox(0.022, 0.022, 0.01, sculptMat(0xc9a04e, SM.BRASS), 0.003), sx, -0.25, 0.168);
       }
     }
     if (tier >= 4) {
@@ -225,6 +254,8 @@ export function createModel(tier = 1) {
       // iron belly / waist plate below the jaw, clearly in front of the torso surface
       add(chest, bevelBox(0.44, 0.15, 0.035, iron, 0.01), 0, 0.215, 0.262);
       [-1, 1].forEach((s) => add(chest, bevelBox(0.03, 0.03, 0.015, ironLit, 0.004), s * 0.18, 0.215, 0.284));
+      add(chest, bevelBox(0.06, 0.05, 0.014, sculptMat(0xc9a04e, SM.BRASS), 0.005), 0, 0.215, 0.284);
+      [-1, 1].forEach((s) => { const p = s > 0 ? leftArm : rightArm; for (const sz of [-0.1, 0.1]) add(p, bevelBox(0.018, 0.012, 0.018, ironLit, 0.003), s * 0.03, 0.128, sz); });
     }
     if (tier >= 5) {
       // Overlord: gold horn bands, gold trim clearly above the pauldrons, iron gauntlets larger
@@ -242,6 +273,7 @@ export function createModel(tier = 1) {
       add(chest, bevelBox(0.45, 0.022, 0.04, gold, 0.005), 0, 0.132, 0.272);
       add(chest, bevelBox(0.15, 0.10, 0.03, gold, 0.006), 0, 0.07, 0.252);
       add(chest, bevelBox(0.07, 0.06, 0.025, ember, 0.004), 0, 0.07, 0.272, 0, 0, Math.PI / 4);
+      halo(chest, 0xff6a1a, 0.22, 0.55, 0, 0.07, 0.30);
     }
   }
 

@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildDungeonRoom } from './dungeon-room.js?v=9';
-import { createModel as createGnasher } from './models/gnasher.js?v=9';
-import { createModel as createGoblin } from './models/goblin.js?v=9';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=9';
-import { createModel as createSkeleton } from './models/skeleton.js?v=9';
-import { createModel as createCaveLizard } from './models/cave-lizard.js?v=9';
-import { createModel as createNib } from './models/nib.js?v=9';
-import { createModel as createWisp } from './models/wisp.js?v=9';
-import { createModel as createWarlock } from './models/warlock.js?v=9';
-import { buildEnvironment } from './environment.js?v=9';
+import { buildDungeonRoom } from './dungeon-room.js?v=10';
+import { createModel as createGnasher } from './models/gnasher.js?v=10';
+import { createModel as createGoblin } from './models/goblin.js?v=10';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=10';
+import { createModel as createSkeleton } from './models/skeleton.js?v=10';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=10';
+import { createModel as createNib } from './models/nib.js?v=10';
+import { createModel as createWisp } from './models/wisp.js?v=10';
+import { createModel as createWarlock } from './models/warlock.js?v=10';
+import { buildEnvironment } from './environment.js?v=10';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

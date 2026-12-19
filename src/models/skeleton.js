@@ -19,13 +19,13 @@ function glowSprite(color, size, opacity = 0.6) {
   sp.scale.setScalar(size);
   return sp;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=10';
 
 // Option 1 — Skeleton, "Scrappy Melee Fighter". Rebuilt from scratch in the
 // locked sculpted hero style (sculpt-kit), with Lv 1–5 upgrades.
 // Convention: faces +Z. Character's RIGHT hand (sword) is at -X (viewer's left),
 // shield in the LEFT hand at +X (viewer's right), as in the concept art.
-const BLADE_READY = -1.05;
+const BLADE_READY = -0.25; // idle/walk: nearly upright, ~80° above horizontal, ~10° forward (+Z) — matches Samuel's green line
 
 export function createModel(tier = 1) {
   tier = Math.max(1, Math.min(5, Math.round(tier) || 1));
