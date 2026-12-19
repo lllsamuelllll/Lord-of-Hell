@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Lord of Hell — Play</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e0a12; color: #f3e6cf;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #viewport { display: block; width: 100%; height: 100%; touch-action: none; }
+    #overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+    .tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .tag .lv { font-size: 9px; font-weight: 800; color: #ffe1a0; background: rgba(20,10,18,.75); border: 1px solid #8a6434; border-radius: 5px; padding: 0 3px; line-height: 12px; }
+    .tag .lv.hero { color: #cfe0ff; border-color: #5a78c0; }
+    .tag .hp { width: 30px; height: 5px; background: rgba(0,0,0,.65); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; overflow: hidden; }
+    .tag .hp i { display: block; height: 100%; background: #5fd35a; }
+    .tag .hp.hero i { background: #5a8cff; }
+    .tag .zzz { display: none; font-size: 12px; font-weight: 800; color: #cfe0ff; text-shadow: 0 1px 2px #000; animation: zz 1.6s ease-in-out infinite; }
+    @keyframes zz { 0%,100% { transform: translateY(0); opacity: .6 } 50% { transform: translateY(-4px); opacity: 1 } }
+    .pop { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 900; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
+    .hud-top { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 4; pointer-events: none; align-items: flex-start; }
+    .chip { pointer-events: auto; background: rgba(28,16,26,.88); border: 1px solid #8a6434; border-radius: 9px; padding: 4px 7px; font-size: 12px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.4); white-space: nowrap; }
+    .chip small { font-weight: 600; color: #c7b6a4; }
+    .gold { color: #ffd24a; } .heart { color: #ff6a7a; } .wave { color: #bcd2ff; }
+    button { background: linear-gradient(180deg, #4b1d28, #2d111a); color: #f6e7cb; border: 1px solid #b88a44; border-radius: 9px;
+      padding: 8px 8px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-family: inherit; }
+    button.active { background: linear-gradient(180deg, #b87324, #7e4613); border-color: #ffe094; color: #fff8e6; }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: .45; }
+    .mini { padding: 4px 7px; font-size: 13px; border-radius: 8px; min-width: 30px; }
+    .tools { margin-left: auto; display: flex; gap: 3px; pointer-events: auto; }
+    .hud-bottom { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 6px; right: 6px; display: flex; flex-direction: column; gap: 5px; align-items: center; z-index: 4; }
+    .bar { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; width: 100%; }
+    .bar button { flex: 1 1 0; max-width: 120px; min-height: 42px; }
+    .wavebtn { font-size: 10px; line-height: 1.1; max-width: 62px !important; flex: 0 0 58px !important; border-color: #6f8fd0; background: linear-gradient(180deg, #1f2f5a, #131c38); }
+    .rooms button { font-size: 11px; padding: 6px 3px; min-height: 40px; }
+    .rooms small { display: block; font-weight: 600; color: #ffd98a; font-size: 10px; }
+    #msg { position: fixed; left: 50%; transform: translateX(-50%); top: max(78px, calc(env(safe-area-inset-top) + 72px)); z-index: 5; pointer-events: none;
+      background: rgba(20,10,16,.86); border: 1px solid #b88a44; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 13px; max-width: 92vw; text-align: center;
+      opacity: 0; transition: opacity .25s; }
+    #msg.show { opacity: 1; }
+    #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 5; pointer-events: none; font-size: 26px; font-weight: 900; color: #ffd27a;
+      text-shadow: 0 2px 0 #3a0c12, 0 0 18px #ff5a2a; opacity: 0; transition: opacity .3s; letter-spacing: .04em; }
+    #banner.show { opacity: 1; }
+    #hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 100px); font-size: 11px; color: #d8c8b0; background: rgba(20,10,16,.6); padding: 2px 8px; border-radius: 8px; z-index: 3; pointer-events: none; }
+    .overlay-screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(ellipse at 50% 40%, rgba(80,20,30,.75), rgba(8,4,10,.94)); text-align: center; padding: 20px; }
+    .overlay-screen.hidden { display: none; }
+    .logo { font-size: 46px; font-weight: 900; letter-spacing: .06em; color: #ffcf6a; text-shadow: 0 3px 0 #5a1018, 0 0 26px #ff5a1a; line-height: 1; }
+    .logo small { display: block; font-size: 13px; letter-spacing: .3em; color: #e0b8a0; margin-top: 8px; font-weight: 700; }
+    .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
+    .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
+    #fps { position: fixed; right: 6px; bottom: 2px; font-size: 10px; color: #7fbf6a; z-index: 3; pointer-events: none; opacity: .7; }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+  <div id="overlay"></div>
+  <div class="hud-top" id="hudTop">
+    <div class="chip gold" id="goldChip">🪙 0 / 300</div>
+    <div class="chip" id="monChip">👹 0 / 0</div>
+    <div class="chip heart" id="heartChip">♥ 100%</div>
+    <div class="chip wave" id="waveChip">⚔ 3:00</div>
+    <div class="tools">
+      <button class="mini" id="rotL">⟲</button><button class="mini" id="rotR">⟳</button>
+      <button class="mini" id="zoomOut">−</button><button class="mini" id="zoomIn">+</button>
+      <button class="mini" id="menuBtn">☰</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div class="hud-bottom">
+    <div class="bar rooms" id="roomBar" style="display:none">
+      <button data-room="den">DEN<small>40g</small></button>
+      <button data-room="hatchery">HATCHERY<small>55g</small></button>
+      <button data-room="train">TRAIN<small>75g</small></button>
+      <button data-room="vault">VAULT<small>35g</small></button>
+      <button data-room="sell">SELL<small>½ back</small></button>
+      <button data-room="nib" id="nibBtn">NIB<small id="nibCost">150g</small></button>
+      <button data-room="back">BACK</button>
+    </div>
+    <div class="bar" id="mainBar">
+      <button id="nextWave" class="wavebtn">NEXT<br>WAVE</button>
+      <button data-mode="dig">⛏ DIG</button>
+      <button data-mode="rooms">🏠 ROOMS</button>
+      <button data-mode="hand">✋ HAND</button>
+      <button data-mode="slap">🖐 SLAP</button>
+    </div>
+  </div>
+  <div id="fps"></div>
+
+  <div class="overlay-screen" id="title">
+    <div class="logo">LORD OF HELL 🔥<small>DUNGEON OF THE DAMNED · 3D</small></div>
+    <button id="continueBtn" style="display:none">▶ Continue</button>
+    <button id="newBtn">⚔ New Game</button>
+    <p>Dig tunnels and gold with your Nibs, claim floor, build a Den, Hatchery, Training Room and Vault, raise monsters from the Creature Portal, and destroy the Hero Gate before the heroes smash your Dungeon Heart.</p>
+    <a href="./index.html" style="color:#c7b6a4;font-size:12px">3D model showcase</a>
+  </div>
+  <div class="overlay-screen hidden" id="endScreen">
+    <div class="logo" id="endTitle">VICTORY</div>
+    <p id="endText"></p>
+    <button id="againBtn">⚔ New Game</button>
+  </div>
+  <div class="overlay-screen hidden" id="menu">
+    <div class="logo" style="font-size:30px">PAUSED</div>
+    <button id="resumeBtn">▶ Resume</button>
+    <button id="muteBtn">🔊 Sound on</button>
+    <button id="saveBtn">💾 Save now</button>
+    <button id="menuNewBtn">⟲ New Game</button>
+    <a href="./index.html" style="color:#c7b6a4;font-size:12px">3D model showcase</a>
+  </div>
+  <script type="module" src="./src/game/play-main.js?v=17"></script>
+</body>
+</html>

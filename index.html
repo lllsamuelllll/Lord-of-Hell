@@ -82,9 +82,14 @@
     .rooms-bar button.room-pill.active { background: linear-gradient(180deg, #3fae5a, #1f6e34); border-color: #bff5c8; color: #fff; }
     .rooms-label { color: #bff5c8; border-color: #3f7a4c; background: rgba(14, 32, 20, 0.8); }
     @media (max-width: 480px) { .rooms-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 148px); } }
+    .play-link { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20;
+      display: inline-block; padding: 10px 22px; border-radius: 999px; text-decoration: none; font-weight: 900; font-size: 16px; letter-spacing: .03em;
+      color: #fff4d6; background: linear-gradient(180deg, #d9822b, #8a3f10); border: 2px solid #ffe094; box-shadow: 0 4px 18px rgba(255,120,30,.45), 0 2px 8px rgba(0,0,0,.6); }
+    .play-link:active { transform: translateX(-50%) scale(.96); }
   </style>
 </head>
 <body>
+  <a class="play-link" href="./play.html">▶ Play Game</a>
   <canvas id="viewport"></canvas>
 
   <div class="hud-top">

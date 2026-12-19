@@ -1,0 +1,738 @@
+// Lord of Hell — playable 3D game simulation (no rendering here).
+// Balance: GAMEPLAY-ROADMAP.md #2 (tempo -25..30%, first raid 180s, gaps 150s, melee 1.4s,
+// ranged 2.0s, combat HP x1.75) and #3 (300g Heart cap + 300g per finished Vault tile,
+// physical Nib gold hauling). Traps & locked doors are cut.
+export const N = 24;
+export const TILE = 1.6;
+export const SAVE_KEY = 'lord-of-hell-3d-v1';
+
+export const ROCK = 0, GOLD = 1, DUG = 2, OWN = 3, HEART = 4, PORTAL = 5, GATE = 6, BEDROCK = 7;
+
+export const TEMPO = 0.73;
+export const HEART_CAP = 300;
+export const VAULT_TILE_CAP = 300;
+export const MELEE_INTERVAL = 1.4;
+export const RANGED_INTERVAL = 2.0;
+export const HP_MULT = 1.75;
+export const FIRST_RAID = 180;
+export const RAID_GAP = 150;
+export const TOTAL_WAVES = 8;
+
+export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35 };
+export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault' };
+const SELL_RATIO = 0.5;
+
+export const KINDS = {
+  nib:      { name: 'Nib',         hp: 16,  atk: 1, speed: 1.7, radius: 0.26, ranged: false, worker: true },
+  goblin:   { name: 'Goblin',      hp: 30,  atk: 4, speed: 1.5, radius: 0.30, ranged: false },
+  skeleton: { name: 'Skeleton',    hp: 27,  atk: 5, speed: 1.4, radius: 0.28, ranged: false },
+  lizard:   { name: 'Cave Lizard', hp: 40,  atk: 5, speed: 1.6, radius: 0.34, ranged: false },
+  wisp:     { name: 'Wisp',        hp: 22,  atk: 4, speed: 1.5, radius: 0.30, ranged: true },
+  warlock:  { name: 'Warlock',     hp: 34,  atk: 7, speed: 1.2, radius: 0.30, ranged: true },
+  gnasher:  { name: 'Gnasher',     hp: 62,  atk: 8, speed: 1.1, radius: 0.42, ranged: false },
+  scout:    { name: 'Scout',       hp: 27,  atk: 4, speed: 1.5, radius: 0.30, ranged: false, hero: true },
+  knight:   { name: 'Knight',      hp: 51,  atk: 6, speed: 1.2, radius: 0.34, ranged: false, hero: true },
+  marshal:  { name: 'Marshal',     hp: 105, atk: 8, speed: 1.0, radius: 0.42, ranged: false, hero: true },
+};
+
+const idx = (x, z) => z * N + x;
+const inb = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
+const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+function mulberry(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+export class Sim {
+  constructor(saved) {
+    this.listeners = [];
+    if (saved) this.load(saved); else this.newGame();
+  }
+  on(fn) { this.listeners.push(fn); }
+  emit(type, data = {}) { for (const f of this.listeners) f(type, data); }
+  pop(x, z, text, color = '#ffe08a', y = 1.2) { this.emit('pop', { x, z, text, color, y }); }
+
+  newGame() {
+    this.time = 0;
+    this.gold = 200;
+    this.heartMax = this.heartHp = Math.round(1200 * HP_MULT);
+    this.gateMax = this.gateHp = Math.round(500 * HP_MULT);
+    this.wave = 0;
+    this.nextWaveAt = FIRST_RAID;
+    this.over = null;
+    this.tiles = new Uint8Array(N * N).fill(ROCK);
+    this.mark = new Uint8Array(N * N);
+    this.claimMark = new Uint8Array(N * N);
+    this.room = new Array(N * N).fill(null);
+    this.built = new Uint8Array(N * N);
+    this.work = new Float32Array(N * N);
+    this.goldPile = new Float32Array(N * N);
+    this.bedOwner = new Int32Array(N * N).fill(-1);
+    this.units = [];
+    this.nextId = 1;
+    this.nibCost = 150;
+    this.portalTimer = 12;
+    this.recruitCount = 0;
+    this.rng = mulberry(20261220);
+
+    const set = (x, z, t) => { this.tiles[idx(x, z)] = t; };
+    for (let i = 0; i < N; i++) { set(i, 0, BEDROCK); set(i, N - 1, BEDROCK); set(0, i, BEDROCK); set(N - 1, i, BEDROCK); }
+    this.heart = { x: 11, z: 15 };
+    for (let z = 13; z <= 17; z++) for (let x = 9; x <= 13; x++) set(x, z, OWN);
+    set(11, 15, HEART);
+    for (let z = 10; z <= 12; z++) for (let x = 10; x <= 12; x++) set(x, z, OWN);
+    set(11, 11, PORTAL);
+    this.portal = { x: 11, z: 11 };
+    this.gate = { x: 12, z: 2 };
+    for (let z = 1; z <= 3; z++) for (let x = 11; x <= 13; x++) set(x, z, DUG);
+    set(12, 2, GATE);
+    const veins = [[6, 15], [6, 16], [5, 16], [17, 15], [17, 16], [18, 15], [7, 11], [7, 10], [16, 10], [16, 11], [10, 7], [11, 7], [12, 7], [4, 5], [19, 6], [19, 19], [4, 19]];
+    for (const [x, z] of veins) if (this.tiles[idx(x, z)] === ROCK) set(x, z, GOLD);
+    this.goldValue = new Float32Array(N * N);
+    for (let i = 0; i < N * N; i++) if (this.tiles[i] === GOLD) this.goldValue[i] = 90 + Math.floor(this.rng() * 60);
+
+    for (let k = 0; k < 4; k++) this.spawn('nib', 10 + (k % 2) * 2, 14 + Math.floor(k / 2) * 2, 'ally');
+    this.spawn('goblin', 10, 16, 'ally');
+    this.spawn('skeleton', 12, 16, 'ally');
+    this.version = 1;
+    this.assignBeds();
+  }
+
+  spawn(kind, x, z, team) {
+    const K = KINDS[kind];
+    const u = {
+      id: this.nextId++, kind, team, x: x + 0.5, z: z + 0.5,
+      level: 1, xp: 0, hp: Math.round(K.hp * HP_MULT), maxHp: Math.round(K.hp * HP_MULT),
+      state: 'idle', job: null, path: null, pathI: 0, timer: Math.random() * 2,
+      cd: 0, hunger: 0.1, tired: 0.05, carry: 0, held: false, slap: 0, face: 0,
+      bed: -1, hurt: 0, dead: false, slot: null, attackAnim: 0, purpose: null,
+    };
+    if (team === 'hero') { u.level = this.heroLevel || 1; const m = 1 + 0.3 * (u.level - 1); u.maxHp = u.hp = Math.round(K.hp * HP_MULT * m); }
+    this.units.push(u);
+    return u;
+  }
+
+  t(x, z) { return inb(x, z) ? this.tiles[idx(x, z)] : BEDROCK; }
+  walkable(x, z) { const t = this.t(x, z); return t === DUG || t === OWN ; } // Heart & Portal tiles are solid landmarks
+  owned(x, z) { const t = this.t(x, z); return t === OWN || t === HEART || t === PORTAL; }
+  isSolidTile(x, z) { const t = this.t(x, z); return t === ROCK || t === GOLD || t === BEDROCK; }
+  touch() { this.version++; }
+  goldCap() { let c = HEART_CAP; for (let i = 0; i < N * N; i++) if (this.room[i] === 'vault' && this.built[i]) c += VAULT_TILE_CAP; return c; }
+  beds() { let c = 0; for (let i = 0; i < N * N; i++) if (this.room[i] === 'den' && this.built[i]) c++; return c; }
+  monsters() { return this.units.filter((u) => u.team === 'ally' && u.kind !== 'nib' && !u.dead); }
+  heroes() { return this.units.filter((u) => u.team === 'hero' && !u.dead); }
+  roomTiles(type, builtOnly = true) { const out = []; for (let i = 0; i < N * N; i++) if (this.room[i] === type && (!builtOnly || this.built[i])) out.push(i); return out; }
+  finishedCount(type) { return this.roomTiles(type).length; }
+
+  roomGroups(type) {
+    const seen = new Set(), groups = [];
+    for (const i of this.roomTiles(type)) {
+      if (seen.has(i)) continue;
+      const g = [], st = [i]; seen.add(i);
+      while (st.length) {
+        const c = st.pop(); g.push(c);
+        const cx = c % N, cz = Math.floor(c / N);
+        for (const [dx, dz] of D4) { const nx = cx + dx, nz = cz + dz; if (!inb(nx, nz)) continue; const j = idx(nx, nz); if (!seen.has(j) && this.room[j] === type && this.built[j]) { seen.add(j); st.push(j); } }
+      }
+      groups.push(g);
+    }
+    return groups;
+  }
+
+  // Training dummies: every 2x2 block of a training room gets one dummy (4 sparring spots).
+  dummies() {
+    const out = [];
+    for (const g of this.roomGroups('train')) {
+      const set = new Set(g);
+      const used = new Set();
+      const sorted = g.slice().sort((a, b) => a - b);
+      for (const i of sorted) {
+        const x = i % N, z = Math.floor(i / N);
+        if (x + 1 >= N || z + 1 >= N) continue;
+        const sq = [i, idx(x + 1, z), idx(x, z + 1), idx(x + 1, z + 1)];
+        if (sq.every((j) => set.has(j) && !used.has(j))) { sq.forEach((j) => used.add(j)); out.push({ tile: i, x: x + 1, z: z + 1 }); }
+      }
+      let lone = 0;
+      for (const i of sorted) if (!used.has(i)) { used.add(i); if (lone++ % 2 === 0) out.push({ tile: i, x: (i % N) + 0.5, z: Math.floor(i / N) + 0.5 }); }
+    }
+    return out;
+  }
+
+  findPath(sx, sz, tx, tz, allowDig) {
+    sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
+    if (!inb(tx, tz) || !inb(sx, sz)) return null;
+    if (!this.walkable(tx, tz)) {
+      let best = null, bd = 1e9;
+      for (const [dx, dz] of D4) { const nx = tx + dx, nz = tz + dz; if (inb(nx, nz) && this.walkable(nx, nz)) { const d = Math.hypot(nx - sx, nz - sz); if (d < bd) { bd = d; best = [nx, nz]; } } }
+      if (!best) return null;
+      [tx, tz] = best;
+    }
+    const start = idx(sx, sz), goal = idx(tx, tz);
+    if (start === goal) return [];
+    const prev = new Int32Array(N * N).fill(-2);
+    prev[start] = -1;
+    const q = [start];
+    for (let qi = 0; qi < q.length; qi++) {
+      const c = q[qi];
+      const cx = c % N, cz = Math.floor(c / N);
+      for (const [dx, dz] of D4) {
+        const nx = cx + dx, nz = cz + dz;
+        if (!inb(nx, nz)) continue;
+        const j = idx(nx, nz);
+        if (prev[j] !== -2) continue;
+        if (!this.walkable(nx, nz) && !(allowDig && (this.t(nx, nz) === ROCK || this.t(nx, nz) === GOLD))) continue;
+        prev[j] = c;
+        if (j === goal) { const path = []; let k = j; while (k !== start) { path.push([k % N + 0.5, Math.floor(k / N) + 0.5]); k = prev[k]; } return path.reverse(); }
+        q.push(j);
+      }
+    }
+    return null;
+  }
+  goTo(u, tx, tz) {
+    const p = this.findPath(u.x, u.z, tx, tz, false);
+    if (!p) { u.path = null; return false; }
+    u.path = p; u.pathI = 0;
+    return true;
+  }
+  follow(u, dt) {
+    if (!u.path) return true;
+    if (u.pathI >= u.path.length) { u.path = null; return true; }
+    const [tx, tz] = u.path[u.pathI];
+    const dx = tx - u.x, dz = tz - u.z;
+    const d = Math.hypot(dx, dz);
+    // a blocked unit pushed off the waypoint centre by neighbours still counts as reached
+    const reach = (u.pathI < u.path.length - 1) ? 0.34 : 0.2;
+    if (d < reach) { u.pathI++; if (u.pathI >= u.path.length) { u.path = null; return true; } return false; }
+    const sp = KINDS[u.kind].speed * TEMPO * (u.slap > 0 ? 1.6 : 1) * (u.tired > 0.85 ? 0.75 : 1);
+    const step = Math.min(d, sp * dt);
+    u.x += (dx / d) * step; u.z += (dz / d) * step;
+    u.face = Math.atan2(dx, dz);
+    u.moving = true;
+    // crowd watchdog: if no progress for 2.5s, sidestep; after 5s skip this waypoint
+    const moved = Math.hypot(u.x - (u.lx ?? u.x), u.z - (u.lz ?? u.z));
+    u.lx = u.x; u.lz = u.z;
+    if (moved < sp * dt * 0.25) u.stuckT = (u.stuckT || 0) + dt; else u.stuckT = 0;
+    if (u.stuckT > 2.5) { const side = (u.id % 2 ? 1 : -1) * 0.25; u.x += (-dz / d) * side * dt * 4; u.z += (dx / d) * side * dt * 4; }
+    if (u.stuckT > 5 && u.pathI < u.path.length - 1) { u.pathI++; u.stuckT = 0; }
+    return false;
+  }
+
+  // ------------------------------------------------------------- commands
+  tapDig(x, z) {
+    if (!inb(x, z) || this.over) return;
+    const i = idx(x, z), t = this.tiles[i];
+    if (t === ROCK || t === GOLD) {
+      let touch = false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && this.walkable(x + dx, z + dz)) touch = true;
+      if (!touch) { this.emit('msg', { text: 'Rock must touch your dug tunnels first' }); return; }
+      this.mark[i] = this.mark[i] ? 0 : 1; this.touch();
+      this.emit('sfx', { name: 'mark' });
+    } else if (t === DUG) {
+      let touch = false;
+      for (const [dx, dz] of D4) if (this.owned(x + dx, z + dz)) touch = true;
+      if (!touch) { this.emit('msg', { text: 'Only earth next to your claimed floor can be claimed' }); return; }
+      this.claimMark[i] = this.claimMark[i] ? 0 : 1; this.touch();
+    }
+  }
+  placeRoom(type, x, z) {
+    if (!inb(x, z) || this.over) return false;
+    const i = idx(x, z);
+    if (this.tiles[i] !== OWN) { this.emit('msg', { text: 'Rooms can only be built on claimed floor' }); return false; }
+    if (this.room[i]) { this.emit('msg', { text: 'That tile already has a room' }); return false; }
+    const cost = ROOM_COST[type];
+    if (this.gold < cost) { this.emit('msg', { text: 'Not enough gold (' + cost + 'g)' }); return false; }
+    this.gold -= cost;
+    this.room[i] = type; this.built[i] = 0; this.work[i] = 0;
+    this.touch();
+    this.emit('sfx', { name: 'build' });
+    return true;
+  }
+  sell(x, z) {
+    if (!inb(x, z)) return;
+    const i = idx(x, z);
+    if (!this.room[i]) { this.emit('msg', { text: 'Tap a room tile to sell it' }); return; }
+    const refund = Math.round(ROOM_COST[this.room[i]] * SELL_RATIO);
+    this.gold = Math.min(this.goldCap(), this.gold + refund);
+    if (this.bedOwner[i] >= 0) { const o = this.units.find((u) => u.id === this.bedOwner[i]); if (o) o.bed = -1; }
+    this.room[i] = null; this.built[i] = 0; this.bedOwner[i] = -1;
+    this.pop(x + 0.5, z + 0.5, '+' + refund + 'g', '#ffd24a');
+    this.touch();
+    this.assignBeds();
+  }
+  callNib() {
+    if (this.gold < this.nibCost) { this.emit('msg', { text: 'Not enough gold (' + this.nibCost + 'g)' }); return; }
+    this.gold -= this.nibCost;
+    this.nibCost = Math.round(this.nibCost * 1.5);
+    this.spawn('nib', this.portal.x, this.portal.z + 1, 'ally');
+    this.emit('msg', { text: 'A new Nib scurries out of the portal!' });
+  }
+  unitAt(x, z, radius = 0.75) {
+    let best = null, bd = radius;
+    for (const u of this.units) { if (u.dead || u.held) continue; const d = Math.hypot(u.x - x, u.z - z); if (d < bd) { bd = d; best = u; } }
+    return best;
+  }
+  slap(u) {
+    if (!u || u.team !== 'ally') return;
+    u.slap = 8;
+    u.hp = Math.max(1, u.hp - Math.round(u.maxHp * 0.03));
+    this.pop(u.x, u.z, 'SLAP!', '#ff9a5a', 1.6);
+    this.emit('sfx', { name: 'slap' });
+  }
+  drop(u, x, z) {
+    if (!u) return false;
+    x = Math.floor(x); z = Math.floor(z);
+    if (!this.owned(x, z) && this.t(x, z) !== DUG) { this.emit('msg', { text: 'Drop onto open floor' }); return false; }
+    u.x = x + 0.5; u.z = z + 0.5; u.held = false; u.path = null; u.job = null; u.state = 'idle'; u.slot = null; u.purpose = null;
+    if (u.state === 'sleep') u.state = 'idle';
+    return true;
+  }
+  launchWave() {
+    if (this.over || this.wave >= TOTAL_WAVES) return;
+    this.nextWaveAt = this.time;
+  }
+
+  assignBeds() {
+    for (const m of this.monsters()) {
+      if (m.bed >= 0 && this.room[m.bed] === 'den' && this.built[m.bed] && this.bedOwner[m.bed] === m.id) continue;
+      m.bed = -1;
+      for (let i = 0; i < N * N; i++) if (this.room[i] === 'den' && this.built[i] && this.bedOwner[i] < 0) { this.bedOwner[i] = m.id; m.bed = i; break; }
+    }
+    // clear stale owners
+    for (let i = 0; i < N * N; i++) if (this.bedOwner[i] >= 0 && !this.units.some((u) => u.id === this.bedOwner[i] && !u.dead && u.bed === i)) this.bedOwner[i] = -1;
+  }
+
+  // ------------------------------------------------------------- update
+  update(dt) {
+    if (this.over) return;
+    dt = Math.min(dt, 0.1);
+    this.time += dt;
+    this.updateWaves();
+    this.updatePortal(dt);
+    for (const u of this.units) {
+      if (u.dead || u.held) continue;
+      u.moving = false;
+      u.slap = Math.max(0, u.slap - dt);
+      u.hurt = Math.max(0, u.hurt - dt);
+      u.attackAnim = Math.max(0, u.attackAnim - dt);
+      u.cd -= dt;
+      if (u.team === 'hero') this.updateHero(u, dt);
+      else if (u.kind === 'nib') this.updateNib(u, dt);
+      else this.updateMonster(u, dt);
+    }
+    this.separate();
+    this.units = this.units.filter((u) => !u.dead || (u.deadT = (u.deadT || 0) + dt) < 1.2);
+    if (this.heartHp <= 0 && !this.over) { this.over = 'lose'; this.emit('over', { win: false }); }
+    if (this.gateHp <= 0 && !this.over) { this.over = 'win'; this.emit('over', { win: true }); }
+  }
+
+  updateWaves() {
+    if (this.wave >= TOTAL_WAVES) return;
+    if (this.time >= this.nextWaveAt) {
+      this.wave++;
+      const comp = [
+        ['scout'], ['scout', 'scout'], ['scout', 'knight'], ['knight', 'scout', 'scout'],
+        ['knight', 'knight', 'scout'], ['knight', 'knight', 'scout', 'scout'], ['marshal', 'knight', 'scout'], ['marshal', 'knight', 'knight', 'scout', 'scout'],
+      ][this.wave - 1];
+      this.heroLevel = [1, 1, 2, 2, 2, 3, 3, 4][this.wave - 1];
+      comp.forEach((k, i) => this.spawn(k, this.gate.x + (i % 3) - 1, this.gate.z + Math.floor(i / 3), 'hero'));
+      this.nextWaveAt = this.time + RAID_GAP;
+      this.emit('wave', { wave: this.wave, count: comp.length });
+    } else if (!this.warned && this.nextWaveAt - this.time < 20) {
+      this.warned = true; this.emit('msg', { text: 'Heroes gather at the gate — wave ' + (this.wave + 1) + ' in 20s!' });
+    }
+    if (this.nextWaveAt - this.time >= 20) this.warned = false;
+  }
+
+  attractPool() {
+    const pool = ['goblin', 'skeleton'];
+    const hatch = this.finishedCount('hatchery'), train = this.finishedCount('train');
+    if (hatch >= 1) pool.push('lizard');
+    if (hatch >= 4) pool.push('wisp', 'lizard');
+    if (train >= 4) pool.push('gnasher');
+    if (train >= 4 && hatch >= 4) pool.push('warlock');
+    if (train >= 9) pool.push('gnasher', 'warlock');
+    return pool;
+  }
+  updatePortal(dt) {
+    this.portalTimer -= dt;
+    if (this.portalTimer > 0) return;
+    this.portalTimer = 36;
+    this.assignBeds();
+    const free = this.beds() - this.monsters().filter((m) => m.bed >= 0).length;
+    if (free <= 0) { this.emit('msg', { text: 'No free bed — build more Den to attract monsters' }); this.portalTimer = 15; return; }
+    const pool = this.attractPool();
+    const kind = pool[Math.floor(this.rng() * pool.length)];
+    const m = this.spawn(kind, this.portal.x, this.portal.z + 1, 'ally');
+    this.recruitCount++;
+    this.assignBeds();
+    this.pop(m.x, m.z, KINDS[kind].name + ' joins!', '#c8a0ff', 1.8);
+    this.emit('recruit', { kind });
+  }
+
+  nearestEnemy(u, range) {
+    let best = null, bd = range;
+    for (const o of this.units) {
+      if (o.dead || o.held || o.team === u.team) continue;
+      const d = Math.hypot(o.x - u.x, o.z - u.z);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  losClear(ax, az, bx, bz) {
+    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) * 4);
+    for (let s = 1; s < steps; s++) { const x = ax + (bx - ax) * s / steps, z = az + (bz - az) * s / steps; if (this.isSolidTile(Math.floor(x), Math.floor(z))) return false; }
+    return true;
+  }
+  attackRange(u) { return KINDS[u.kind].ranged ? 3.2 : 0.62; }
+  doAttack(u, target) {
+    const K = KINDS[u.kind];
+    u.face = Math.atan2(target.x - u.x, target.z - u.z);
+    u.state = 'fight';
+    if (u.cd > 0) return;
+    u.cd = K.ranged ? RANGED_INTERVAL : MELEE_INTERVAL;
+    u.attackAnim = 0.6;
+    const lm = 1 + 0.4 * (u.level - 1);
+    let dmg = K.atk * lm * (0.85 + Math.random() * 0.3);
+    if (u.team === 'ally' && (u.hunger > 0.85 || u.tired > 0.85)) dmg *= 0.75;
+    if (u.slap > 0) dmg *= 1.2;
+    dmg = Math.max(1, Math.round(dmg));
+    if (K.ranged) this.emit('bolt', { x: u.x, z: u.z, tx: target.x, tz: target.z, kind: u.kind });
+    if (target.isHeart) { this.heartHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ff6a6a', 2.6); return; }
+    if (target.isGate) {
+      this.gateHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ffd27a', 2.6);
+      if (this.gateHp <= 0 && u.team === 'ally') this.gainXp(u, 50);
+      return;
+    }
+    target.hp -= dmg; target.hurt = 2.5;
+    this.pop(target.x, target.z, '-' + dmg, target.team === 'ally' ? '#ff7a7a' : '#ffe9a0', 1.3);
+    if (target.hp <= 0) this.kill(target, u);
+  }
+  kill(v, killer) {
+    if (v.dead) return;
+    v.dead = true; v.hp = 0;
+    if (v.bed >= 0) { this.bedOwner[v.bed] = -1; v.bed = -1; }
+    if (v.carry) { this.goldPile[idx(Math.floor(v.x), Math.floor(v.z))] += v.carry; v.carry = 0; }
+    if (killer && killer.team === 'ally' && killer.kind !== 'nib' && v.team === 'hero') this.gainXp(killer, 30 + 10 * v.level);
+    if (v.team === 'hero') for (const m of this.monsters()) if (m !== killer && Math.hypot(m.x - v.x, m.z - v.z) < 4) this.gainXp(m, 10);
+    this.emit('death', { x: v.x, z: v.z, kind: v.kind });
+  }
+  gainXp(u, xp) {
+    if (u.level >= 5 || u.team !== 'ally' || u.kind === 'nib') return;
+    u.xp += xp;
+    this.pop(u.x, u.z, '+' + xp + ' XP', '#9fe0ff', 1.7);
+    const need = 60 * u.level;
+    if (u.xp >= need) {
+      u.xp -= need; u.level++;
+      const ratio = u.hp / u.maxHp;
+      u.maxHp = Math.round(KINDS[u.kind].hp * HP_MULT * (1 + 0.45 * (u.level - 1)));
+      u.hp = Math.round(u.maxHp * Math.max(ratio, 0.9));
+      this.pop(u.x, u.z, 'LEVEL ' + u.level + '!', '#ffd24a', 2.1);
+      this.emit('levelup', { id: u.id, level: u.level });
+    }
+  }
+
+  // ---------------- monsters
+  updateMonster(u, dt) {
+    u.hunger = Math.min(1, u.hunger + dt * 0.0045);
+    u.tired = Math.min(1, u.tired + dt * 0.0038);
+    const foe = this.nearestEnemy(u, KINDS[u.kind].ranged ? 4.5 : 3.5);
+    if (foe && this.losClear(u.x, u.z, foe.x, foe.z)) {
+      if (u.state === 'sleep') this.wake(u);
+      u.slot = null; u.purpose = null;
+      const d = Math.hypot(foe.x - u.x, foe.z - u.z);
+      if (d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) this.doAttack(u, foe);
+      else this.stepToward(u, foe.x, foe.z, dt);
+      return;
+    }
+    // attack the hero gate when standing next to it
+    const gd = Math.hypot(this.gate.x + 0.5 - u.x, this.gate.z + 0.5 - u.z);
+    if (gd < 1.9 && this.gateHp > 0 && this.losClear(u.x, u.z, this.gate.x + 0.5, this.gate.z + 0.5)) {
+      this.doAttack(u, { isGate: true, x: this.gate.x + 0.5, z: this.gate.z + 0.5 });
+      return;
+    }
+    if (u.state === 'sleep') {
+      u.tired = Math.max(0, u.tired - dt * 0.05);
+      if (u.tired <= 0.02 || u.hunger > 0.9) this.wake(u);
+      return;
+    }
+    if (u.state === 'goto') {
+      if (this.follow(u, dt)) this.arrive(u);
+      return;
+    }
+    if (u.state === 'eat') {
+      u.timer -= dt;
+      if (Math.floor(u.timer * 2) !== Math.floor((u.timer + dt) * 2)) this.emit('feathers', { x: u.x, z: u.z });
+      u.hunger = Math.max(0, u.hunger - dt * 0.25);
+      u.attackAnim = 0.3;
+      if (u.hunger <= 0.02 || u.timer <= 0) { u.state = 'idle'; u.timer = 1; u.slot = null; u.purpose = null; }
+      return;
+    }
+    if (u.state === 'train') {
+      const d = this.dummies().find((q) => q.tile === u.slot?.dummy);
+      if (!d) { u.state = 'idle'; u.slot = null; return; }
+      u.face = Math.atan2(d.x - u.x, d.z - u.z);
+      if (u.cd <= 0) {
+        u.cd = KINDS[u.kind].ranged ? RANGED_INTERVAL : MELEE_INTERVAL;
+        u.attackAnim = 0.6;
+        if (KINDS[u.kind].ranged) this.emit('bolt', { x: u.x, z: u.z, tx: d.x, tz: d.z, kind: u.kind });
+        this.emit('dummyhit', { x: d.x, z: d.z });
+        u.trainXp = (u.trainXp || 0) + 4;
+        if (u.trainXp >= 12) { u.trainXp = 0; this.gainXp(u, 6); }
+      }
+      u.timer -= dt;
+      u.tired = Math.min(1, u.tired + dt * 0.004);
+      if (u.timer <= 0 || u.tired > 0.8 || u.hunger > 0.8) { u.state = 'idle'; u.slot = null; u.timer = 2; }
+      return;
+    }
+    if (u.state === 'fight') u.state = 'idle';
+    u.timer -= dt;
+    if (u.timer > 0) return;
+    u.timer = 1.0 + Math.random();
+    if (u.tired > 0.7 && u.bed >= 0) {
+      const bx = u.bed % N, bz = Math.floor(u.bed / N);
+      if (this.goTo(u, bx, bz)) { u.state = 'goto'; u.purpose = 'sleep'; return; }
+    }
+    if (u.hunger > 0.65) {
+      const hs = this.roomTiles('hatchery');
+      if (hs.length) {
+        const free = hs.filter((i) => !this.units.some((o) => o !== u && o.purpose === 'eat' && o.slot === i && !o.dead));
+        const list = free.length ? free : hs;
+        const pick = list[Math.floor(Math.random() * list.length)];
+        if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'eat'; u.slot = pick; return; }
+      }
+    }
+    if (u.level < 5 && Math.random() < 0.6) {
+      const spot = this.findTrainSpot(u);
+      if (spot && this.goTo(u, Math.floor(spot.x), Math.floor(spot.z))) { u.state = 'goto'; u.purpose = 'train'; u.slot = spot; return; }
+    }
+    const spots = [];
+    for (let k = 0; k < 12; k++) { const x = Math.floor(u.x + (Math.random() - 0.5) * 8), z = Math.floor(u.z + (Math.random() - 0.5) * 8); if (inb(x, z) && this.walkable(x, z) && this.t(x, z) !== GATE) spots.push([x, z]); }
+    if (spots.length) { const [x, z] = spots[Math.floor(Math.random() * spots.length)]; if (this.goTo(u, x, z)) { u.state = 'goto'; u.purpose = 'wander'; } }
+  }
+  wake(u) { u.state = 'idle'; u.timer = 1; }
+  arrive(u) {
+    const p = u.purpose;
+    if (p === 'sleep' && u.bed >= 0) {
+      const bx = u.bed % N, bz = Math.floor(u.bed / N);
+      u.x = bx + 0.5; u.z = bz + 0.5; u.state = 'sleep'; u.face = 0;
+    } else if (p === 'eat') { u.state = 'eat'; u.timer = 6; }
+    else if (p === 'train' && u.slot) {
+      if (this.walkable(Math.floor(u.slot.x), Math.floor(u.slot.z))) { u.x = u.slot.x; u.z = u.slot.z; }
+      u.state = 'train'; u.timer = 25 + Math.random() * 15;
+    } else { u.state = 'idle'; u.purpose = null; }
+  }
+  findTrainSpot(u) {
+    const ds = this.dummies();
+    const ranged = KINDS[u.kind].ranged;
+    for (const d of ds) {
+      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+      for (let k = 0; k < 4; k++) {
+        const [dx, dz] = dirs[k];
+        const dist = ranged ? 2.3 : 1.15;
+        const sx = d.x + dx * dist, sz = d.z + dz * dist;
+        if (!this.walkable(Math.floor(sx), Math.floor(sz))) continue;
+        const taken = this.units.some((o) => o !== u && !o.dead && o.slot && o.slot.dummy === d.tile && o.slot.dir === k && (o.state === 'train' || o.purpose === 'train'));
+        if (!taken) return { x: sx, z: sz, dummy: d.tile, dir: k, ranged };
+      }
+    }
+    return null;
+  }
+  stepToward(u, tx, tz, dt) {
+    u.repath = (u.repath ?? 0) - dt;
+    if (!u.path || u.repath <= 0) { this.goTo(u, Math.floor(tx), Math.floor(tz)); u.repath = 0.8; }
+    if (u.path) this.follow(u, dt);
+  }
+
+  // ---------------- nibs
+  updateNib(u, dt) {
+    if (u.state === 'goto') { if (this.follow(u, dt)) this.nibArrive(u); return; }
+    if (u.state === 'haul') {
+      if (this.follow(u, dt)) {
+        const before = this.gold;
+        this.gold = Math.min(this.goldCap(), this.gold + u.carry);
+        const added = this.gold - before;
+        if (added > 0) this.pop(u.x, u.z, '+' + added + 'g', '#ffd24a', 1.5);
+        if (added < u.carry) { this.pop(u.x, u.z, 'Vault full!', '#ff9a5a', 2.0); this.goldPile[idx(Math.floor(u.x), Math.floor(u.z))] += u.carry - added; }
+        u.carry = 0; u.state = 'idle'; u.job = null; u.timer = 0.3;
+      }
+      return;
+    }
+    if (u.state === 'work') {
+      const j = u.job;
+      if (!j) { u.state = 'idle'; return; }
+      const i = idx(j.x, j.z);
+      u.face = Math.atan2(j.x + 0.5 - u.x, j.z + 0.5 - u.z);
+      if (j.type === 'dig') {
+        if (!this.mark[i] || !this.isSolidTile(j.x, j.z)) { u.state = 'idle'; u.job = null; return; }
+        this.work[i] += dt / (5.5 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        if (Math.random() < dt * 3) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: this.tiles[i] === GOLD });
+        if (this.work[i] >= 1) {
+          const wasGold = this.tiles[i] === GOLD;
+          this.tiles[i] = DUG; this.mark[i] = 0; this.work[i] = 0;
+          if (wasGold) { this.goldPile[i] += this.goldValue[i]; this.pop(j.x + 0.5, j.z + 0.5, 'Gold mined!', '#ffd24a'); }
+          this.touch();
+          u.state = 'idle'; u.job = null;
+        }
+      } else if (j.type === 'claim') {
+        if (this.tiles[i] !== DUG) { u.state = 'idle'; u.job = null; return; }
+        this.work[i] += dt / (2.2 / TEMPO);
+        if (this.work[i] >= 1) { this.tiles[i] = OWN; this.work[i] = 0; this.claimMark[i] = 0; this.touch(); u.state = 'idle'; u.job = null; }
+      } else if (j.type === 'build') {
+        if (!this.room[i] || this.built[i]) { u.state = 'idle'; u.job = null; return; }
+        this.work[i] += dt / (6 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        if (this.work[i] >= 1) {
+          this.built[i] = 1; this.work[i] = 0; this.touch();
+          this.pop(j.x + 0.5, j.z + 0.5, ROOM_NAME[this.room[i]] + ' built', '#bff5c8');
+          this.assignBeds();
+          u.state = 'idle'; u.job = null;
+        }
+      } else if (j.type === 'pickup') {
+        if (this.goldPile[i] <= 0) { u.state = 'idle'; u.job = null; return; }
+        u.carry = this.goldPile[i]; this.goldPile[i] = 0;
+        const dep = this.depositTile(u);
+        if (dep && this.goTo(u, dep[0], dep[1])) u.state = 'haul'; else { this.goldPile[i] += u.carry; u.carry = 0; u.state = 'idle'; }
+        u.job = null;
+      }
+      return;
+    }
+    u.timer -= dt;
+    if (u.timer > 0) return;
+    u.timer = 0.6;
+    const jobs = [];
+    const busy = (type, x, z) => this.units.filter((o) => o !== u && o.kind === 'nib' && o.job && o.job.type === type && o.job.x === x && o.job.z === z).length;
+    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+      const i = idx(x, z);
+      if (this.mark[i] && this.isSolidTile(x, z) && busy('dig', x, z) < 2) jobs.push({ type: 'dig', x, z, pri: 0 });
+    }
+    if (u.carry <= 0) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const i = idx(x, z); if (this.goldPile[i] > 0 && busy('pickup', x, z) < 1) jobs.push({ type: 'pickup', x, z, pri: 1 }); }
+    for (let i = 0; i < N * N; i++) {
+      const x = i % N, z = Math.floor(i / N);
+      if (this.room[i] && !this.built[i] && busy('build', x, z) < 2) jobs.push({ type: 'build', x, z, pri: 2 });
+      if (this.tiles[i] === DUG && this.claimable(x, z) && busy('claim', x, z) < 1) jobs.push({ type: 'claim', x, z, pri: this.claimMark[i] ? 1.5 : 3 });
+    }
+    jobs.sort((a, b) => a.pri - b.pri || (Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)));
+    for (const j of jobs.slice(0, 6)) {
+      const ok = j.type === 'dig' ? this.goToAdjacent(u, j.x, j.z) : this.goTo(u, j.x, j.z);
+      if (ok) { u.job = j; u.state = 'goto'; return; }
+    }
+    if (Math.random() < 0.3) { const x = this.heart.x + Math.floor((Math.random() - 0.5) * 6), z = this.heart.z + Math.floor((Math.random() - 0.5) * 6); if (this.walkable(x, z) && this.goTo(u, x, z)) { u.state = 'goto'; u.job = null; u.purpose = 'wander'; } }
+  }
+  goToAdjacent(u, x, z) {
+    let best = null, bd = 1e9;
+    for (const [dx, dz] of D4) {
+      const nx = x + dx, nz = z + dz;
+      if (!inb(nx, nz) || !this.walkable(nx, nz)) continue;
+      if (Math.floor(u.x) === nx && Math.floor(u.z) === nz) { best = [nx, nz]; bd = -1; break; }
+      const p = this.findPath(u.x, u.z, nx, nz, false);
+      if (p && p.length < bd) { bd = p.length; best = [nx, nz]; }
+    }
+    if (!best) return false;
+    return this.goTo(u, best[0], best[1]);
+  }
+  nibArrive(u) {
+    if (!u.job) { u.state = 'idle'; return; }
+    u.state = 'work';
+  }
+  claimable(x, z) { for (const [dx, dz] of D4) if (this.owned(x + dx, z + dz)) return true; return false; }
+  depositTile(u) {
+    let best = null, bd = 1e9;
+    for (const i of this.roomTiles('vault')) { const x = i % N, z = Math.floor(i / N); const d = Math.hypot(x - u.x, z - u.z); if (d < bd) { bd = d; best = [x, z]; } }
+    if (best) return best;
+    return [this.heart.x, this.heart.z + 1];
+  }
+
+  // ---------------- heroes
+  updateHero(u, dt) {
+    const foe = this.nearestEnemy(u, 4.0);
+    if (foe && this.losClear(u.x, u.z, foe.x, foe.z)) {
+      const d = Math.hypot(foe.x - u.x, foe.z - u.z);
+      if (d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) this.doAttack(u, foe);
+      else this.stepToward(u, foe.x, foe.z, dt);
+      return;
+    }
+    const hd = Math.hypot(this.heart.x + 0.5 - u.x, this.heart.z + 0.5 - u.z);
+    if (hd < 2.4) { this.doAttack(u, { isHeart: true, x: this.heart.x + 0.5, z: this.heart.z + 0.5 }); return; }
+    if (u.state === 'fight') u.state = 'idle';
+    if (!u.path || (u.repath = (u.repath ?? 0) - dt) <= 0) {
+      u.repath = 2.0;
+      let p = this.findPath(u.x, u.z, this.heart.x, this.heart.z + 1, false);
+      u.digPath = false;
+      if (!p) { p = this.findPath(u.x, u.z, this.heart.x, this.heart.z + 1, true); u.digPath = true; }
+      u.path = p; u.pathI = 0;
+    }
+    if (!u.path) return;
+    if (u.pathI >= u.path.length) { u.path = null; return; }
+    const [tx, tz] = u.path[u.pathI];
+    const cx = Math.floor(tx), cz = Math.floor(tz);
+    if (this.t(cx, cz) === ROCK || this.t(cx, cz) === GOLD) {
+      u.face = Math.atan2(tx - u.x, tz - u.z);
+      const i = idx(cx, cz);
+      this.work[i] += dt / 16;
+      u.attackAnim = 0.5;
+      if (this.work[i] >= 1) { const g = this.tiles[i] === GOLD; this.tiles[i] = DUG; this.work[i] = 0; this.mark[i] = 0; if (g) this.goldPile[i] += this.goldValue[i]; this.touch(); }
+      return;
+    }
+    this.follow(u, dt);
+  }
+
+  // ---------------- collision (2D circles, inverse mass)
+  separate() {
+    const us = this.units.filter((u) => !u.dead && !u.held && u.state !== 'sleep');
+    for (let it = 0; it < 3; it++) {
+      for (let a = 0; a < us.length; a++) for (let b = a + 1; b < us.length; b++) {
+        const A = us[a], B = us[b];
+        const ra = KINDS[A.kind].radius * (1 + 0.06 * (A.level - 1)), rb = KINDS[B.kind].radius * (1 + 0.06 * (B.level - 1));
+        let dx = B.x - A.x, dz = B.z - A.z;
+        let d = Math.hypot(dx, dz);
+        const min = ra + rb;
+        if (d >= min) continue;
+        if (d < 1e-4) { dx = 0.01; dz = 0.013; d = Math.hypot(dx, dz); }
+        const push = min - d;
+        const heavy = (k) => (k === 'gnasher' || k === 'marshal' ? 3 : 1);
+        const ma = heavy(A.kind), mb = heavy(B.kind);
+        A.x -= (dx / d) * push * (mb / (ma + mb)); A.z -= (dz / d) * push * (mb / (ma + mb));
+        B.x += (dx / d) * push * (ma / (ma + mb)); B.z += (dz / d) * push * (ma / (ma + mb));
+      }
+      for (const u of us) this.pushOutOfWalls(u);
+    }
+  }
+  pushOutOfWalls(u) {
+    const r = KINDS[u.kind].radius;
+    const cx = Math.floor(u.x), cz = Math.floor(u.z);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const tx = cx + dx, tz = cz + dz;
+      const t = this.t(tx, tz);
+      if (!(t === ROCK || t === GOLD || t === BEDROCK || t === HEART || t === PORTAL || t === GATE)) continue;
+      const px = Math.max(tx, Math.min(u.x, tx + 1)), pz = Math.max(tz, Math.min(u.z, tz + 1));
+      const ddx = u.x - px, ddz = u.z - pz;
+      const d = Math.hypot(ddx, ddz);
+      if (d >= r) continue;
+      if (d < 1e-5) {
+        const left = u.x - tx, right = tx + 1 - u.x, top = u.z - tz, bot = tz + 1 - u.z;
+        const m = Math.min(left, right, top, bot);
+        if (m === left) u.x = tx - r; else if (m === right) u.x = tx + 1 + r; else if (m === top) u.z = tz - r; else u.z = tz + 1 + r;
+      } else { u.x += (ddx / d) * (r - d); u.z += (ddz / d) * (r - d); }
+    }
+  }
+
+  serialize() {
+    const r3 = (a) => Array.from(a).map((v) => +(+v).toFixed(3));
+    return JSON.stringify({
+      v: 1, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, wave: this.wave, nextWaveAt: this.nextWaveAt,
+      tiles: Array.from(this.tiles), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
+      work: r3(this.work), goldPile: Array.from(this.goldPile), goldValue: Array.from(this.goldValue), bedOwner: Array.from(this.bedOwner),
+      nibCost: this.nibCost, portalTimer: this.portalTimer, nextId: this.nextId, over: this.over, recruitCount: this.recruitCount,
+      units: this.units.filter((u) => !u.dead).map((u) => ({ id: u.id, kind: u.kind, team: u.team, x: +u.x.toFixed(3), z: +u.z.toFixed(3), level: u.level, xp: u.xp, hp: u.hp, maxHp: u.maxHp, hunger: +u.hunger.toFixed(3), tired: +u.tired.toFixed(3), carry: u.carry, bed: u.bed })),
+    });
+  }
+  load(s) {
+    const d = typeof s === 'string' ? JSON.parse(s) : s;
+    this.newGame();
+    for (const k of ['time', 'gold', 'heartHp', 'gateHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over']) if (d[k] !== undefined) this[k] = d[k];
+    this.recruitCount = d.recruitCount || 0;
+    this.tiles = Uint8Array.from(d.tiles); this.mark = Uint8Array.from(d.mark); this.claimMark = Uint8Array.from(d.claimMark || new Array(N * N).fill(0));
+    this.room = d.room; this.built = Uint8Array.from(d.built); this.work = Float32Array.from(d.work); this.goldPile = Float32Array.from(d.goldPile);
+    this.goldValue = Float32Array.from(d.goldValue); this.bedOwner = Int32Array.from(d.bedOwner);
+    this.units = d.units.map((u) => ({ ...u, state: 'idle', job: null, path: null, pathI: 0, cd: 0, timer: Math.random() * 2, slap: 0, face: 0, held: false, hurt: 0, dead: false, slot: null, attackAnim: 0, purpose: null }));
+    this.version++;
+    this.assignBeds();
+  }
+}
