@@ -8,6 +8,7 @@ import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../scu
 // belt with gold buckle, clawed fists and feet.
 // Convention: faces +Z, feet on y = 0.
 export function createModel(tier = 1) {
+  tier = Math.max(1, Math.min(5, Math.round(tier) || 1));
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -168,6 +169,62 @@ export function createModel(tier = 1) {
   }
   const leftArm = makeArm(1);
   const rightArm = makeArm(-1);
+
+
+  // ------------------------------------------------------------------ TIERS (Lv 2–5). Lv 1 is untouched.
+  if (tier >= 2) {
+    const iron = sculptMat(0x555c64, SM.DARK_METAL);
+    const ironLit = sculptMat(0x7a828b, SM.DARK_METAL);
+    const ironDark = sculptMat(0x2e3238, SM.DARK_METAL);
+    const boneTip = sculptMat(0xdccfb0, SM.BONE);
+    const gold = sculptMat(0xe0ae3a, SM.BRASS);
+    const ember = sculptMat(0xff6a1a, { roughness: 0.3, metalness: 0.1, emissive: 0xff5208, emissiveIntensity: 2.8, grain: false });
+    const spike = sculptMat(0xa9b1b9, SM.STEEL_EDGE);
+
+    // Lv 2: spiked iron collar around the neck
+    add(chest, bevelBox(0.80, 0.08, 0.52, iron, 0.014), 0, 0.585, 0.0);
+    add(chest, bevelBox(0.82, 0.022, 0.54, ironLit, 0.005), 0, 0.62, 0.0);
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI * 0.85 + (i / 6) * Math.PI * 1.7;
+      add(chest, cone(0.028, 0.11, ironLit, 4), Math.sin(a) * 0.44, 0.585, Math.cos(a) * 0.31, Math.PI / 2, a, 0);
+    }
+    for (const sx of [-0.14, -0.07, 0, 0.07, 0.14]) add(chest, bevelBox(0.025, 0.025, 0.015, ironLit, 0.004), sx, 0.585, 0.265);
+
+    if (tier >= 3) {
+      // bigger horns with bone-white tips
+      [-1, 1].forEach((s) => {
+        add(head, bevelBox(0.15, 0.12, 0.15, M.horn, 0.016), s * 0.17, 0.86, -0.02);
+        add(head, cone(0.065, 0.14, boneTip, 4), s * 0.17, 0.985, -0.02, 0, Math.PI / 4, 0);
+      });
+    }
+    if (tier >= 4) {
+      // iron shoulder plates + iron chest plate with gold buckle
+      [-1, 1].forEach((s) => {
+        const p = s > 0 ? leftArm : rightArm;
+        add(p, bevelBox(0.30, 0.12, 0.34, iron, 0.024), s * 0.02, 0.06, 0, 0, 0, s * -0.12);
+        add(p, cone(0.035, 0.11, spike, 4), s * 0.10, 0.15, 0, 0, 0, s * -0.4);
+      });
+      add(chest, bevelBox(0.50, 0.24, 0.035, iron, 0.01), 0, 0.33, 0.235);
+      add(chest, bevelBox(0.12, 0.08, 0.02, gold, 0.005), 0, 0.30, 0.26);
+      [-1, 1].forEach((s) => add(chest, bevelBox(0.03, 0.03, 0.015, ironLit, 0.004), s * 0.20, 0.40, 0.256));
+    }
+    if (tier >= 5) {
+      // Overlord: gold horns, gold armour trim, ember chest rune, iron-knuckled fists
+      [-1, 1].forEach((s) => {
+        add(head, cone(0.07, 0.16, gold, 4), s * 0.17, 0.99, -0.02, 0, Math.PI / 4, 0);
+        add(head, bevelBox(0.16, 0.03, 0.16, gold, 0.006), s * 0.17, 0.80, -0.02);
+        const p = s > 0 ? leftArm : rightArm;
+        add(p, bevelBox(0.31, 0.025, 0.35, gold, 0.006), s * 0.02, 0.125, 0, 0, 0, s * -0.12);
+        add(p, bevelBox(0.26, 0.21, 0.24, ironDark, 0.025), 0, -0.25, 0.01);
+        for (const kx of [-0.075, -0.025, 0.025, 0.075]) add(p, bevelBox(0.044, 0.035, 0.025, gold, 0.005), kx, -0.19, 0.135);
+      });
+      add(chest, bevelBox(0.52, 0.025, 0.04, gold, 0.005), 0, 0.455, 0.235);
+      add(chest, bevelBox(0.52, 0.025, 0.04, gold, 0.005), 0, 0.205, 0.235);
+      add(chest, bevelBox(0.06, 0.06, 0.02, ember, 0.004), 0, 0.36, 0.258, 0, 0, Math.PI / 4);
+    }
+  }
+
+  if (tier > 1) root.scale.setScalar([1, 1, 1.03, 1.06, 1.09, 1.12][tier]);
 
   return {
     name: 'Gnasher',

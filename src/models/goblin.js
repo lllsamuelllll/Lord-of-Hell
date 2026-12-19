@@ -5,6 +5,7 @@ import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../scu
 // Convention: character faces +Z. The character's RIGHT hand (cleaver) is at -X,
 // which appears on the viewer's left, as in the concept art.
 export function createModel(tier = 1) {
+  tier = Math.max(1, Math.min(5, Math.round(tier) || 1));
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -368,6 +369,68 @@ export function createModel(tier = 1) {
     // bright honed edge on the top edge
     hg.add(bevelShape([[0.015, 0.06], [0.20, 0.055], [0.30, 0.035], [0.40, 0.0], [0.30, 0.018], [0.20, 0.038], [0.015, 0.042]], 0.03, M.edge, 0.003));
   }
+
+
+  // ------------------------------------------------------------------ TIERS (Lv 2–5). Lv 1 is untouched.
+  if (tier >= 2) {
+    const iron = sculptMat(0x454b52, SM.DARK_METAL);
+    const ironLit = sculptMat(0x646c74, SM.DARK_METAL);
+    const ironDark = sculptMat(0x34393f, SM.DARK_METAL);
+    const spike = sculptMat(0xc9d1d8, SM.STEEL_EDGE);
+    const brass = sculptMat(0xc9a04e, SM.BRASS);
+    const ember = sculptMat(0xff6a1a, { roughness: 0.3, metalness: 0.1, emissive: 0xff5a10, emissiveIntensity: 2.4, grain: false });
+    const cape = sculptMat(0x6a1a1e, SM.CLOTH);
+    const sash = sculptMat(0x6e2a22, SM.CLOTH);
+    const leather = sculptMat(0x3a2b22, SM.LEATHER);
+
+    // Lv 2: studded iron shoulder guard on the cleaver shoulder (-X) + iron bracer bands
+    add(R.pivot, bevelBox(0.24, 0.11, 0.25, iron, 0.02), -0.05, 0.04, 0, 0, 0, 0.35);
+    add(R.pivot, bevelBox(0.25, 0.035, 0.26, ironLit, 0.008), -0.05, -0.02, 0, 0, 0, 0.35);
+    add(R.pivot, bevelBox(0.20, 0.03, 0.21, ironLit, 0.008), -0.05, 0.10, 0, 0, 0, 0.35);
+    add(R.pivot, cone(0.025, 0.07, spike, 4), -0.06, 0.11, 0, 0, 0, 0.3);
+    for (const arm of [R, L]) {
+      add(arm.fore, bevelBox(0.18, 0.09, 0.18, iron, 0.012), 0, -0.095, 0);
+      for (const a of [-0.03, 0.025]) for (const sx of [-0.05, 0.05]) add(arm.fore, cone(0.018, 0.05, spike, 4), sx, -0.095 + a, 0.10, Math.PI / 2, 0, 0);
+    }
+
+    if (tier >= 3) {
+      // horned scrap-iron helm + reinforced leather breastplate
+      add(head, taperBox(0.42, 0.37, 0.30, 0.26, 0.13, iron), 0, 0.52, -0.015);
+      add(head, bevelBox(0.44, 0.03, 0.39, ironDark, 0.008), 0, 0.465, -0.015);
+      
+      add(head, bevelBox(0.30, 0.035, 0.04, ironLit, 0.008), 0, 0.47, 0.175);
+      [-1, 1].forEach((s) => add(head, cone(0.04, 0.16, ironLit, 5), s * 0.22, 0.57, -0.03, 0, 0, s * -0.7));
+      add(chest, bevelBox(0.40, 0.24, 0.03, leather, 0.008), 0, 0.30, 0.19);
+      for (const [sx, sy] of [[-0.16, 0.38], [0.16, 0.38], [-0.16, 0.22], [0.16, 0.22]]) add(chest, bevelBox(0.025, 0.025, 0.012, brass, 0.004), sx, sy, 0.21);
+      add(chest, bevelBox(0.04, 0.24, 0.035, iron, 0.006), 0, 0.30, 0.205);
+    }
+    if (tier >= 4) {
+      // twin-horned war helm spikes, spiked steel pauldrons on both shoulders, crimson-brown sash
+      [-1, 1].forEach((s) => {
+        add(head, cone(0.03, 0.12, ironDark, 4), s * 0.29, 0.63, -0.05, 0, 0, s * -1.1);
+        add(s < 0 ? R.pivot : L.pivot, bevelBox(0.22, 0.10, 0.23, ironDark, 0.02), s * 0.01, 0.03, 0, 0, 0, s * -0.2);
+        add(s < 0 ? R.pivot : L.pivot, cone(0.03, 0.12, spike, 4), s * 0.09, 0.11, 0, 0, 0, s * -0.6);
+      });
+      add(chest, bevelBox(0.46, 0.07, 0.03, sash, 0.006), 0, 0.13, 0.2, 0, 0, 0.55);
+    }
+    if (tier >= 5) {
+      // Goblin Warlord: crowned iron warhelm, trophy pauldrons, ragged crimson cape
+      add(head, bevelBox(0.43, 0.035, 0.38, brass, 0.008), 0, 0.555, -0.015);
+      for (const sx of [-0.14, 0, 0.14]) add(head, cone(0.028, sx === 0 ? 0.10 : 0.07, brass, 4), sx, 0.60, 0.15);
+      [-1, 1].forEach((s) => {
+        const p = s < 0 ? R.pivot : L.pivot;
+        add(p, bevelBox(0.10, 0.09, 0.10, sculptMat(0xd8cbaa, SM.BONE), 0.018), s * 0.06, 0.13, -0.02);
+        [-1, 1].forEach((q) => add(p, bevelBox(0.022, 0.022, 0.01, ironDark, 0.002), s * 0.06 + q * 0.025, 0.14, 0.035));
+      });
+      const cp = new THREE.Group();
+      cp.position.set(0, 0.40, -0.17);
+      cp.rotation.x = 0.15;
+      chest.add(cp);
+      add(cp, bevelShape([[-0.24, 0], [0.24, 0], [0.30, -0.62], [0.18, -0.55], [0.08, -0.66], [-0.02, -0.57], [-0.12, -0.67], [-0.22, -0.56], [-0.30, -0.62]], 0.02, cape, 0.005), 0, 0, 0);
+    }
+  }
+
+  if (tier > 1) root.scale.setScalar([1, 1, 1.03, 1.06, 1.09, 1.12][tier]);
 
   return {
     name: 'Goblin',

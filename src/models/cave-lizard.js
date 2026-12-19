@@ -7,6 +7,7 @@ import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../scu
 // thick clawed legs and a tail that curls up into a hook.
 // Convention: creature faces +Z, tail toward -Z, feet on y = 0.
 export function createModel(tier = 1) {
+  tier = Math.max(1, Math.min(5, Math.round(tier) || 1));
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -235,6 +236,67 @@ export function createModel(tier = 1) {
   const bl = makeLeg(-1, false);
   const br = makeLeg(1, false);
   body.add(fl, fr, bl, br);
+
+
+  // ------------------------------------------------------------------ TIERS (Lv 2–5). Lv 1 is untouched.
+  if (tier >= 2) {
+    const bone = sculptMat(0xd8cfaa, SM.BONE);
+    const boneLit = sculptMat(0xece4c4, SM.BONE);
+    const iron = sculptMat(0x4c535a, SM.DARK_METAL);
+    const ironLit = sculptMat(0x6b737b, SM.DARK_METAL);
+    const obsidian = sculptMat(0x1d1c22, SM.DARK_METAL);
+    const magma = sculptMat(0xff7a1a, { roughness: 0.3, metalness: 0.1, emissive: 0xff5a08, emissiveIntensity: 2.6, grain: false });
+    const horn = sculptMat(0x2a2622, SM.BONE);
+
+    // Lv 2: thicker bone-ivory dorsal crest + heavier dark brow ridges
+    for (let i = 0; i < 7; i++) {
+      const z = 0.36 - i * 0.12;
+      add(torso, cone(0.06, 0.20, i % 2 ? bone : boneLit, 4), 0, 0.80 - Math.max(0, -z) * 0.05, z, -0.35, 0, 0);
+    }
+    [-1, 1].forEach((s) => add(head, bevelBox(0.11, 0.06, 0.27, sculptMat(0x232b29, SM.SKIN), 0.014), s * 0.235, 0.31, 0.12, 0, 0, s * -0.25));
+
+    if (tier >= 3) {
+      // slate-iron osteoderm plates along back/shoulders + longer fangs
+      for (let i = 0; i < 5; i++) {
+        const z = 0.24 - i * 0.11;
+        [-1, 1].forEach((s) => add(torso, bevelBox(0.13, 0.05, 0.10, i % 2 ? iron : ironLit, 0.012), s * 0.15, 0.69 - i * 0.006, z, 0, 0, s * -0.25));
+      }
+      [-1, 1].forEach((s) => add(torso, bevelBox(0.16, 0.10, 0.22, iron, 0.02), s * 0.33, 0.55, 0.18, 0, 0, s * -0.35));
+      [0.24, 0.40].forEach((z) => [-1, 1].forEach((s) => add(head, cone(0.02, 0.08, boneLit, 4), s * 0.17, -0.10, z, Math.PI, 0, 0)));
+    }
+    if (tier >= 4) {
+      // obsidian plates with molten magma seams, twin brow horns, tail barb
+      for (let i = 0; i < 5; i++) {
+        const z = 0.24 - i * 0.11;
+        add(torso, bevelBox(0.16, 0.045, 0.10, obsidian, 0.01), 0, 0.715 - i * 0.006, z);
+        [-1, 1].forEach((s) => add(torso, bevelBox(0.018, 0.02, 0.10, magma, 0.003), s * 0.085, 0.70 - i * 0.006, z));
+      }
+      [-1, 1].forEach((s) => add(head, cone(0.035, 0.16, horn, 5), s * 0.17, 0.42, -0.08, -0.5, 0, s * -0.35));
+      const tip = tailSegs[tailSegs.length - 1];
+      add(tip, bevelBox(0.16, 0.16, 0.16, obsidian, 0.03), 0, 0.02, -0.13);
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        add(tip, cone(0.03, 0.11, boneLit, 4), Math.sin(a) * 0.09, 0.02 + Math.cos(a) * 0.09, -0.13, 0, 0, -a);
+      }
+      add(tip, cone(0.035, 0.16, boneLit, 4), 0, 0.02, -0.28, -Math.PI / 2, 0, 0);
+    }
+    if (tier >= 4) {
+      [-1, 1].forEach((s) => { for (let i = 0; i < 4; i++) add(torso, bevelBox(0.02, 0.07, 0.025, magma, 0.003), s * 0.325, 0.46, 0.22 - i * 0.12, 0.3, 0, s * 0.2); });
+      tailSegs.forEach((seg, i) => { if (i < 4) add(seg, bevelBox(0.03, 0.02, 0.10, magma, 0.003), 0.0, 0.13 - i * 0.012, -0.08); });
+    }
+    if (tier >= 5) {
+      // Elder Dread-Basilisk: obsidian-and-ember dorsal crown/crest
+      for (let i = 0; i < 5; i++) {
+        const z = 0.30 - i * 0.12;
+        const h = 0.22 - i * 0.025;
+        add(torso, bevelShape([[-0.05, 0], [0.05, 0], [0.035, h * 0.6], [-0.01, h], [-0.05, h * 0.5]], 0.05, obsidian, 0.006), 0, 0.80 - Math.max(0, -z) * 0.05, z, 0, Math.PI / 2, 0);
+        add(torso, bevelBox(0.02, h * 0.6, 0.055, magma, 0.003), 0, 0.80 + h * 0.35 - Math.max(0, -z) * 0.05, z, -0.1, 0, 0);
+      }
+      [-1, 1].forEach((s) => add(head, cone(0.03, 0.12, boneLit, 5), s * 0.10, 0.40, 0.12, -0.3, 0, s * -0.2));
+    }
+  }
+
+  if (tier > 1) root.scale.setScalar([1, 1, 1.03, 1.06, 1.09, 1.12][tier]);
 
   return {
     name: 'Cave Lizard',

@@ -75,21 +75,28 @@ scene.add(rimLight);
 const room = buildDungeonRoom();
 scene.add(room.group);
 
-// Spawn Gnasher + all 3 Level 1 Starter Candidates
-const units = [
-  { ...createSkeleton(1),   home: new THREE.Vector3(-1.9, 0, 1.8), angle: 0.82 },
-  { ...createCaveLizard(1), home: new THREE.Vector3(-0.5, 0, 2.1), angle: 0.65 },
-  { ...createGoblin(1),     home: new THREE.Vector3( 0.9, 0, 1.4), angle: 0.78 },
-  { ...createGnasher(1),    home: new THREE.Vector3( 2.1, 0, 0.2), angle: 0.72 },
+// Spawn Gnasher + all 3 Level 1 Starter Candidates (rebuilt when the Lv tier changes)
+const params = new URLSearchParams(location.search);
+let tier = Math.max(1, Math.min(5, parseInt(params.get('tier'), 10) || 1));
+const SPAWN = [
+  [createSkeleton,   new THREE.Vector3(-1.9, 0, 1.8), 0.82],
+  [createCaveLizard, new THREE.Vector3(-0.5, 0, 2.1), 0.65],
+  [createGoblin,     new THREE.Vector3( 0.9, 0, 1.4), 0.78],
+  [createGnasher,    new THREE.Vector3( 2.1, 0, 0.2), 0.72],
 ];
-
-for (const u of units) {
-  u.group.position.copy(u.home);
-  u.group.rotation.y = u.angle;
-  u.pos = u.home.clone();
-  u.phase = Math.random() * Math.PI * 2;
-  scene.add(u.group);
+let units = [];
+function buildUnits() {
+  for (const u of units) scene.remove(u.group);
+  units = SPAWN.map(([make, home, angle]) => ({ ...make(tier), home: home.clone(), angle }));
+  for (const u of units) {
+    u.group.position.copy(u.home);
+    u.group.rotation.y = u.angle;
+    u.pos = u.home.clone();
+    u.phase = Math.random() * Math.PI * 2;
+    scene.add(u.group);
+  }
 }
+buildUnits();
 
 // Mode: 'lineup' | 'patrol' | 'attack'
 const viewParam = new URLSearchParams(location.search).get('view');
@@ -188,10 +195,10 @@ const studioRim = new THREE.DirectionalLight(0x8a7cff, 0);
 studioRim.position.set(-4, 3.5, -4.5);
 scene.add(studioRim);
 
-const goblin = units.find((u) => u.name === 'Goblin');
-const lizard = units.find((u) => u.name === 'Cave Lizard');
-const gnasher = units.find((u) => u.name === 'Gnasher');
-const skeleton = units.find((u) => u.name === 'Skeleton');
+let goblin = units.find((u) => u.name === 'Goblin');
+let lizard = units.find((u) => u.name === 'Cave Lizard');
+let gnasher = units.find((u) => u.name === 'Gnasher');
+let skeleton = units.find((u) => u.name === 'Skeleton');
 const isClose = () => mode === 'closeup' || mode === 'lizard' || mode === 'gnasher' || mode === 'skeleton';
 const closeUnit = () => (mode === 'lizard' ? lizard : mode === 'gnasher' ? gnasher : mode === 'skeleton' ? skeleton : goblin);
 const ROOM_BG = new THREE.Color(0x130e18);
@@ -235,7 +242,7 @@ function applyModeVisuals() {
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
-    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : mode === 'gnasher' ? 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D' : mode === 'skeleton' ? 'Skeleton Close-Up — Option 1 · by ChatGPT' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
+    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : mode === 'gnasher' ? 'Gnasher Close-Up — Lv 3 · Sculpted Low-Poly 3D' : mode === 'skeleton' ? 'Skeleton Close-Up — Option 1 · Sculpted Low-Poly 3D' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
     : 'Left→Right: Skeleton · Cave Lizard · Goblin · Gnasher (Lv 3 Ref)';
 }
 
@@ -247,6 +254,22 @@ function setMode(next) {
   modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === next));
 }
 modeButtons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+function applyTier(next) {
+  next = Math.max(1, Math.min(5, next));
+  if (next !== tier) {
+    tier = next;
+    buildUnits();
+    goblin = units.find((u) => u.name === 'Goblin');
+    lizard = units.find((u) => u.name === 'Cave Lizard');
+    gnasher = units.find((u) => u.name === 'Gnasher');
+    skeleton = units.find((u) => u.name === 'Skeleton');
+    applyModeVisuals();
+  }
+  document.querySelectorAll('[data-tier]').forEach((b) => b.classList.toggle('active', Number(b.dataset.tier) === tier));
+}
+document.querySelectorAll('[data-tier]').forEach((b) => b.addEventListener('click', () => applyTier(Number(b.dataset.tier))));
+applyTier(tier);
+
 applyModeVisuals();
 camState.zoom = camState.targetZoom;
 

@@ -49,6 +49,14 @@
     }
     button:active { transform: scale(0.96); }
       @media (max-width: 480px) { button { padding: 8px 7px; font-size: 12px; } .hud-bottom { gap: 4px; } }
+    .tier-bar {
+      position: fixed; top: max(62px, calc(env(safe-area-inset-top) + 56px)); left: 50%; transform: translateX(-50%);
+      display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+      background: rgba(28, 16, 26, 0.82); border: 1px solid #8a6434;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45); z-index: 3;
+    }
+    .tier-bar button { border-radius: 999px; padding: 6px 11px; font-size: 12px; min-width: 46px; white-space: nowrap; }
+    @media (max-width: 480px) { .tier-bar button { padding: 6px 8px; font-size: 12px; min-width: 42px; } }
   </style>
 </head>
 <body>
@@ -62,6 +70,13 @@
     <div class="badge" id="fps">-- FPS</div>
   </div>
 
+  <div class="tier-bar" id="tier-bar">
+    <button data-tier="1" class="active">Lv 1</button>
+    <button data-tier="2">Lv 2</button>
+    <button data-tier="3">Lv 3</button>
+    <button data-tier="4">Lv 4</button>
+    <button data-tier="5">Lv 5</button>
+  </div>
   <div class="hud-bottom">
     <button data-mode="skeleton" class="active">Skeleton</button>
     <button data-mode="gnasher">Gnasher</button>
