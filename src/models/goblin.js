@@ -375,8 +375,10 @@ export function createModel(tier = 1) {
   }
 
   // --- broad jagged steel dagger in the left hand
+  let swordW = null;
   {
     const w = new THREE.Group();
+    swordW = w;
     w.position.set(0, -0.02, 0.02);
     w.rotation.x = 0.67;
     w.rotation.z = 0.32;
@@ -491,7 +493,10 @@ export function createModel(tier = 1) {
     parts: { body, head, leftArm, rightArm, leftLeg, rightLeg },
     animate(state, t, dt) {
       const out = 0.50;
-      if (state !== 'attack' && cleaverW) { cleaverW.rotation.y = 0; cleaverW.rotation.z = 0.32; }
+      if (state !== 'attack') {
+        if (cleaverW) { cleaverW.rotation.y = 0; cleaverW.rotation.z = 0.32; }
+        if (swordW) { swordW.rotation.y = 0; swordW.rotation.z = 0.32; }
+      }
       if (state === 'walk') {
         const w = Math.sin(t * 9.5);
         body.position.y = Math.abs(w) * 0.035;
@@ -504,36 +509,34 @@ export function createModel(tier = 1) {
         rightArm.rotation.z = -out;
         head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        // ?v=16: locked-wrist shoulder chop with the CLEAVER arm (rightArm, -X).
-        // Shoulder (+rotation.x = up & back on this rig) lifts the cleaver overhead/back,
-        // then snaps forward-down. The cleaver is turned in the fist (fixed for the whole
-        // swing) so the blade lies in the swing plane with its cutting edge leading;
-        // the old sideways grip made the broad flat face the target like a shield bash.
+        // ?v=17: the SWORD arm is leftArm (+X, pointy serrated blade). The wide cleaver in
+        // rightArm reads as a shield, so it stays braced. On this rig negative rotation.x
+        // raises the arm forward/overhead; positive swings it behind the back.
         const cyc = (t * 1.7) % 1;
         const ease = (k) => k * k * (3 - 2 * k);
         let swing, lean;
-        if (cyc < 0.35) { const k = ease(cyc / 0.35); swing = -0.22 + k * 2.52; lean = -k * 0.10; }          // wind-up: overhead & slightly back
-        else if (cyc < 0.55) { const k = (cyc - 0.35) / 0.20; const e = 1 - (1 - k) * (1 - k); swing = 2.30 - e * 3.30; lean = -0.10 + k * 0.34; } // crisp chop forward/down
-        else if (cyc < 0.64) { swing = -1.00; lean = 0.24; }                                                   // impact hold
-        else { const k = ease((cyc - 0.64) / 0.36); swing = -1.00 + k * 0.78; lean = 0.24 - k * 0.24; }       // recover to ready
-        // grip turn: blend in during the first part of the wind-up, back out at the end of recovery
+        if (cyc < 0.35) { const k = ease(cyc / 0.35); swing = -0.22 - k * 2.13; lean = -k * 0.08; }            // wind-up overhead in front (-2.35)
+        else if (cyc < 0.55) { const k = (cyc - 0.35) / 0.20; const e = 1 - (1 - k) * (1 - k); swing = -2.35 + e * 1.90; lean = -0.08 + k * 0.30; } // slash forward/down to -0.45
+        else if (cyc < 0.64) { swing = -0.45; lean = 0.22; }                                                    // impact hold
+        else { const k = ease((cyc - 0.64) / 0.36); swing = -0.45 + k * 0.23; lean = 0.22 - k * 0.22; }        // recover to ready
         let g;
         if (cyc < 0.18) g = ease(cyc / 0.18);
         else if (cyc < 0.86) g = 1;
         else g = 1 - ease((cyc - 0.86) / 0.14);
-        if (cleaverW) {
-          cleaverW.rotation.y = g * -Math.PI / 2;
-          cleaverW.rotation.z = 0.32;
+        if (swordW) {
+          swordW.rotation.y = g * -1.35;    // turn the serrated blade into the vertical slash plane, pointing forward
+          swordW.rotation.z = 0.32 - g * 0.67;
         }
-        body.rotation.set(lean, (swing + 0.22) * 0.06, 0);
+        if (cleaverW) { cleaverW.rotation.y = 0; cleaverW.rotation.z = 0.32; }
+        body.rotation.set(lean, -(swing + 0.22) * 0.05, 0);
         body.position.y = 0;
-        rightArm.rotation.x = swing;
-        rightArm.rotation.z = -out + g * 0.32;   // swing plane closer to vertical
-        leftArm.rotation.x = -0.38 - lean * 0.2; // dagger arm braced near the torso, small counter-balance only
-        leftArm.rotation.z = out * 0.55;
+        leftArm.rotation.x = swing;
+        leftArm.rotation.z = out - g * 0.32;      // bring the sword arm into a vertical slash plane
+        rightArm.rotation.x = -0.35 + lean * 0.15; // wide cleaver braced at his side, no swing
+        rightArm.rotation.z = -out;
         head.rotation.set(0.1 + lean * 0.3, 0, 0);
-        leftLeg.rotation.x = 0.1;
-        rightLeg.rotation.x = -0.1;
+        leftLeg.rotation.x = -0.1;
+        rightLeg.rotation.x = 0.1;
       } else {
         const b = Math.sin(t * 3.2);
         body.position.y = b * 0.01;
