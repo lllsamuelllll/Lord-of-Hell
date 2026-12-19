@@ -195,7 +195,7 @@ const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
 function closeupZoom() {
   const aspect = window.innerWidth / window.innerHeight;
   // fit ~3.3 world units across and ~2.5 tall (goblin + plinth), on portrait iPhones too
-  return Math.max(1.2, Math.min(11.5 * aspect / 2.45, 11.5 / 2.05));
+  return Math.max(1.2, Math.min(11.5 * aspect / 2.2, 11.5 / 1.9));
 }
 
 function applyModeVisuals() {
@@ -228,7 +228,7 @@ function applyModeVisuals() {
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
-    ? 'Goblin Close-Up — Option 3 · HD beveled micro-voxels'
+    ? 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D'
     : 'Left→Right: Skeleton · Cave Lizard · Goblin · Gnasher (Lv 3 Ref)';
 }
 
