@@ -92,7 +92,8 @@ for (const u of units) {
 }
 
 // Mode: 'lineup' | 'patrol' | 'attack'
-let mode = 'closeup'; // default: Goblin Close-Up showcase
+const viewParam = new URLSearchParams(location.search).get('view');
+let mode = viewParam === 'goblin' ? 'closeup' : viewParam === 'room' ? 'lineup' : 'lizard'; // default: Cave Lizard Close-Up
 
 // Resize handling
 function onResize() {
@@ -188,6 +189,9 @@ studioRim.position.set(-4, 3.5, -4.5);
 scene.add(studioRim);
 
 const goblin = units.find((u) => u.name === 'Goblin');
+const lizard = units.find((u) => u.name === 'Cave Lizard');
+const isClose = () => mode === 'closeup' || mode === 'lizard';
+const closeUnit = () => (mode === 'lizard' ? lizard : goblin);
 const ROOM_BG = new THREE.Color(0x130e18);
 const SHOW_BG = new THREE.Color(0x0b0710);
 const lookTargetGoal = new THREE.Vector3(0, 0.55, 0);
@@ -199,19 +203,20 @@ function closeupZoom() {
 }
 
 function applyModeVisuals() {
-  const close = mode === 'closeup';
+  const close = isClose();
+  const focus = closeUnit();
   room.group.visible = !close;
   showcase.visible = close;
   contactShadow.visible = close;
   scene.fog = close ? null : new THREE.FogExp2(0x130e18, 0.028);
   scene.background = close ? SHOW_BG : ROOM_BG;
-  for (const u of units) u.group.visible = !close || u === goblin;
+  for (const u of units) u.group.visible = !close || u === focus;
   if (close) {
-    goblin.pos.set(0, 0, 0);
-    goblin.group.position.set(0, 0, 0);
-    goblin.group.rotation.y = 0.2;
-    camState.targetZoom = closeupZoom();
-    lookTargetGoal.set(0, 0.66, 0);
+    focus.pos.set(0, 0, 0);
+    focus.group.position.set(0, 0, 0);
+    focus.group.rotation.y = mode === 'lizard' ? -0.35 : 0.2;
+    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.56 : closeupZoom();
+    lookTargetGoal.set(0, mode === 'lizard' ? 0.42 : 0.66, mode === 'lizard' ? -0.05 : 0);
     studioKey.intensity = 30;
     studioRim.intensity = 1.9;
     keyLight.intensity = 1.35;
@@ -228,7 +233,7 @@ function applyModeVisuals() {
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
-    ? 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D'
+    ? (mode === 'lizard' ? 'Cave Lizard Close-Up — Option 2 · Sculpted Low-Poly 3D' : 'Goblin Close-Up — Option 3 · Sculpted Low-Poly 3D')
     : 'Left→Right: Skeleton · Cave Lizard · Goblin · Gnasher (Lv 3 Ref)';
 }
 
@@ -289,10 +294,10 @@ function tick() {
   room.update(t);
 
   units.forEach((u, i) => {
-    if (mode === 'closeup' && u !== goblin) return;
-    if (mode === 'closeup') {
+    if (isClose() && u !== closeUnit()) return;
+    if (isClose()) {
       u.group.position.set(0, 0, 0);
-      u.group.rotation.y = 0.12;
+      u.group.rotation.y = mode === 'lizard' ? -0.35 : 0.2;
       u.animate('idle', t, dt);
     } else if (mode === 'patrol') {
       const ang = t * (0.65 + i * 0.1) + u.phase;
