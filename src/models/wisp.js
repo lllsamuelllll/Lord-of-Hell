@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=7';
 
 // Wisp — floating arcane spirit. Sculpted faceted hero build, Lv 1–5.
 // Hovers above y = 0. Faces +Z.

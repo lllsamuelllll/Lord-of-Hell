@@ -13,6 +13,58 @@ export function gridToWorld(gx, gz) {
   return { x: gx * TILE_SIZE, z: gz * TILE_SIZE };
 }
 
+
+// Hand-painted stone surface: mottled slabs, pits and cracks -> diffuse + normal + roughness.
+function makeStoneSurface() {
+  const S = 256;
+  let seed = 4242;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const h = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) h[i] = 0.5 + (rnd() - 0.5) * 0.06;
+  const blot = [];
+  for (let n = 0; n < 60; n++) blot.push([rnd() * S, rnd() * S, 8 + rnd() * 30, (rnd() - 0.5) * 0.25]);
+  for (const [cx, cy, rad, amp] of blot) {
+    for (let y = Math.floor(cy - rad); y < cy + rad; y++) for (let x = Math.floor(cx - rad); x < cx + rad; x++) {
+      const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+      h[((y + S) % S) * S + ((x + S) % S)] += amp * (1 - d) * (1 - d);
+    }
+  }
+  for (let n = 0; n < 160; n++) {
+    const cx = rnd() * S, cy = rnd() * S, rad = 1 + rnd() * 3;
+    for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
+      const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+      h[((y + S) % S) * S + ((x + S) % S)] -= 0.2 * (1 - d);
+    }
+  }
+  for (let n = 0; n < 10; n++) {
+    let x = rnd() * S, y = rnd() * S, a = rnd() * 6.28;
+    for (let k = 0; k < 50; k++) {
+      a += (rnd() - 0.5) * 0.6; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5;
+      h[((Math.round(y) + S) % S) * S + ((Math.round(x) + S) % S)] -= 0.25;
+    }
+  }
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const dc = mk(), rc = mk(), nc = mk();
+  const di = dc.getContext('2d').createImageData(S, S), ri = rc.getContext('2d').createImageData(S, S), ni = nc.getContext('2d').createImageData(S, S);
+  const H = (x, y) => h[((y + S) % S) * S + ((x + S) % S)];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, o = i * 4;
+    const v = Math.max(0, Math.min(1, 0.86 + (h[i] - 0.5) * 0.9));
+    di.data[o] = di.data[o + 1] = di.data[o + 2] = Math.round(v * 255); di.data[o + 3] = 255;
+    const rv = Math.round(Math.max(0, Math.min(1, 0.9 - (h[i] - 0.5) * 0.3)) * 255);
+    ri.data[o] = ri.data[o + 1] = ri.data[o + 2] = rv; ri.data[o + 3] = 255;
+    const dx = (H(x + 1, y) - H(x - 1, y)) * 2.2, dy = (H(x, y + 1) - H(x, y - 1)) * 2.2;
+    const len = Math.hypot(dx, dy, 1);
+    ni.data[o] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+    ni.data[o + 1] = Math.round((dy / len * 0.5 + 0.5) * 255);
+    ni.data[o + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
+    ni.data[o + 3] = 255;
+  }
+  dc.getContext('2d').putImageData(di, 0, 0); rc.getContext('2d').putImageData(ri, 0, 0); nc.getContext('2d').putImageData(ni, 0, 0);
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; return t; };
+  return { map: tex(dc, true), roughnessMap: tex(rc, false), normalMap: tex(nc, false) };
+}
+
 export function buildDungeonRoom() {
   const group = new THREE.Group();
   const half = Math.floor(GRID_SIZE / 2);
@@ -26,7 +78,9 @@ export function buildDungeonRoom() {
   subFloor.receiveShadow = true;
   group.add(subFloor);
 
-  const tileMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0.08 });
+  const stoneSurf = makeStoneSurface();
+  const tileMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0.08, map: stoneSurf.map, normalMap: stoneSurf.normalMap, roughnessMap: stoneSurf.roughnessMap, envMapIntensity: 0.35 });
+  tileMat.normalScale = new THREE.Vector2(0.6, 0.6);
   const tileCount = GRID_SIZE * GRID_SIZE;
   const tileInst = new THREE.InstancedMesh(tileGeo, tileMat, tileCount);
   tileInst.receiveShadow = true;
@@ -57,7 +111,8 @@ export function buildDungeonRoom() {
 
   // 2. Cutaway dungeon walls (North -Z and West -X so isometric camera always has clear sightlines)
   const wallBlockGeo = new THREE.BoxGeometry(0.76, 0.52, 0.76);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.06, map: stoneSurf.map, normalMap: stoneSurf.normalMap, roughnessMap: stoneSurf.roughnessMap, envMapIntensity: 0.3 });
+  wallMat.normalScale = new THREE.Vector2(0.7, 0.7);
   const wallPositions = [];
   const wallPalette = [0x2a2433, 0x322b3d, 0x26202e, 0x383145];
 
@@ -140,7 +195,7 @@ export function buildDungeonRoom() {
     { x:  2.4, y: 1.65, z: -edgeCoord + 0.5 },
     { x: -edgeCoord + 0.5, y: 1.65, z: 1.8 },
   ];
-  const ironMat = new THREE.MeshStandardMaterial({ color: 0x26262d, roughness: 0.45, metalness: 0.78 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x26262d, roughness: 0.45, metalness: 0.85, envMapIntensity: 1.0 });
   const flameMat = new THREE.MeshStandardMaterial({
     color: 0xffc64b,
     emissive: 0xff7b1c,
@@ -169,7 +224,7 @@ export function buildDungeonRoom() {
   }
 
   // 5. Small gold pile prop in back-right corner
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.26, metalness: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.26, metalness: 0.95, envMapIntensity: 1.5 });
   const coinGeo = new THREE.BoxGeometry(0.22, 0.08, 0.22);
   const goldGroup = new THREE.Group();
   goldGroup.position.set(3.2, 0.04, -3.2);
@@ -190,6 +245,7 @@ export function buildDungeonRoom() {
   return {
     group,
     pillars: pillarMeshes,
+    torches,
     update(t) {
       for (const tr of torches) {
         const flick = Math.sin(t * 9.5 + tr.phase) * 1.4 + Math.sin(t * 17.3 + tr.phase) * 0.8;

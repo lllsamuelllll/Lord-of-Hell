@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=7';
 
 // Option 3 — Goblin, "Scrappy Dungeon Fighter". Detailed sculpted low-poly build.
 // Convention: character faces +Z. The character's RIGHT hand (cleaver) is at -X,

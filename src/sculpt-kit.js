@@ -109,20 +109,201 @@ export function getTexture(kind = 'grain') {
 
 export function getGrainTexture() { return getTexture('grain'); }
 
+
+// ---------------------------------------------------------------------------
+// PS2/PSP surface maps: hand-painted diffuse + tangent normal + roughness,
+// generated once per material family from a shared height field.
+// ---------------------------------------------------------------------------
+function dataTex(c, srgb) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function makeCanvas(S) { const c = document.createElement('canvas'); c.width = c.height = S; return c; }
+
+const surfCache = {};
+export function getSurface(kind = 'grain') {
+  if (surfCache[kind]) return surfCache[kind];
+  const S = 256;
+  const hgt = new Float32Array(S * S);
+  const dif = new Float32Array(S * S * 3); // painted multiplier, rgb
+  const rgh = new Float32Array(S * S);
+  const r = rng(kind.length * 977 + 31);
+  const put = (x, y, v) => { hgt[((y + S) % S) * S + ((x + S) % S)] += v; };
+  const baseRough = { bone: 0.52, leather: 0.84, cloth: 0.94, steel: 0.30, iron: 0.48, brass: 0.30, wood: 0.78, skin: 0.72, grain: 0.8 }[kind] ?? 0.8;
+
+  for (let i = 0; i < S * S; i++) {
+    hgt[i] = 0.5 + (r() - 0.5) * 0.05;
+    rgh[i] = baseRough + (r() - 0.5) * 0.06;
+    dif[i * 3] = dif[i * 3 + 1] = dif[i * 3 + 2] = 1;
+  }
+  const paint = (i, rr, gg, bb) => { dif[i * 3] *= rr; dif[i * 3 + 1] *= gg; dif[i * 3 + 2] *= bb; };
+
+  if (kind === 'bone') {
+    // aged ivory: vertical striations, warm stains, fine cracks
+    for (let x = 0; x < S; x++) {
+      const st = Math.sin(x * 0.55 + Math.sin(x * 0.07) * 3) * 0.05 + Math.sin(x * 1.7) * 0.025;
+      for (let y = 0; y < S; y++) hgt[y * S + x] += st * (0.7 + 0.3 * Math.sin(y * 0.05 + x));
+    }
+    for (let i = 0; i < 40; i++) {
+      const cx = r() * S, cy = r() * S, rad = 8 + r() * 26;
+      for (let y = Math.floor(cy - rad); y < cy + rad; y++) for (let x = Math.floor(cx - rad); x < cx + rad; x++) {
+        const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+        const k = (1 - d) * (1 - d) * 0.16;
+        paint(((y + S) % S) * S + ((x + S) % S), 1 - k * 0.5, 1 - k * 0.8, 1 - k * 1.4);
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      let x = r() * S, y = r() * S; const a0 = r() * 6.28;
+      for (let k = 0; k < 40; k++) { x += Math.cos(a0 + Math.sin(k * 0.3)) * 1.6; y += Math.sin(a0 + Math.sin(k * 0.3)) * 1.6; put(Math.round(x), Math.round(y), -0.22); }
+    }
+  } else if (kind === 'steel' || kind === 'iron' || kind === 'brass') {
+    // brushed streaks along Y
+    for (let x = 0; x < S; x++) {
+      const st = (r() - 0.5) * (kind === 'iron' ? 0.05 : 0.035);
+      for (let y = 0; y < S; y++) { hgt[y * S + x] += st; rgh[y * S + x] += st * 0.6; }
+    }
+    // long scratches
+    for (let i = 0; i < (kind === 'iron' ? 30 : 46); i++) {
+      let x = r() * S, y = r() * S; const a = (r() - 0.5) * 0.5 + (r() > 0.5 ? 0 : Math.PI / 2);
+      const len = 12 + r() * 60;
+      for (let k = 0; k < len; k++) { x += Math.cos(a); y += Math.sin(a); put(Math.round(x), Math.round(y), -0.12); }
+    }
+    if (kind === 'iron') {
+      // hammered pits
+      for (let i = 0; i < 70; i++) {
+        const cx = r() * S, cy = r() * S, rad = 3 + r() * 6;
+        for (let y = Math.floor(cy - rad); y < cy + rad; y++) for (let x = Math.floor(cx - rad); x < cx + rad; x++) {
+          const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+          const idx = ((y + S) % S) * S + ((x + S) % S);
+          hgt[idx] -= Math.cos(d * Math.PI / 2) * 0.28;
+          rgh[idx] += (1 - d) * 0.12;
+        }
+      }
+    }
+    // painted edge wear highlights / dark oxidation blotches
+    for (let i = 0; i < 26; i++) {
+      const cx = r() * S, cy = r() * S, rad = 6 + r() * 20;
+      for (let y = Math.floor(cy - rad); y < cy + rad; y++) for (let x = Math.floor(cx - rad); x < cx + rad; x++) {
+        const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+        const k = (1 - d) * 0.12;
+        paint(((y + S) % S) * S + ((x + S) % S), 1 - k, 1 - k * 0.9, 1 - k * (kind === 'brass' ? 0.4 : 0.7));
+      }
+    }
+  } else if (kind === 'leather' || kind === 'cloth') {
+    // pebbled grain
+    for (let i = 0; i < 900; i++) {
+      const cx = r() * S, cy = r() * S, rad = 1.5 + r() * 2.5;
+      for (let y = Math.floor(cy - rad); y <= cy + rad; y++) for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
+        const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+        hgt[((y + S) % S) * S + ((x + S) % S)] += Math.cos(d * Math.PI / 2) * 0.16;
+      }
+    }
+    // creases
+    for (let i = 0; i < 18; i++) {
+      let x = r() * S, y = r() * S; const a = r() * 6.28;
+      for (let k = 0; k < 30 + r() * 50; k++) { x += Math.cos(a + Math.sin(k * 0.15) * 0.6); y += Math.sin(a + Math.sin(k * 0.15) * 0.6); put(Math.round(x), Math.round(y), -0.18); put(Math.round(x) + 1, Math.round(y), 0.08); }
+    }
+    // stitched seams every 64 px
+    for (const sy of [64, 192]) {
+      for (let x = 0; x < S; x++) { hgt[sy * S + x] -= 0.12; if ((x % 12) < 6) { hgt[((sy - 4 + S) % S) * S + x] += 0.14; hgt[((sy + 4) % S) * S + x] += 0.14; } }
+    }
+    for (let i = 0; i < S * S; i++) { const v = 0.9 + (hgt[i] - 0.5) * 0.5; paint(i, v, v, v); }
+  } else if (kind === 'wood') {
+    // weathered planks with vertical grain
+    for (let x = 0; x < S; x++) {
+      const grain = Math.sin(x * 0.9 + Math.sin(x * 0.13) * 4) * 0.07 + Math.sin(x * 2.3 + Math.sin(x * 0.31) * 2) * 0.03;
+      for (let y = 0; y < S; y++) {
+        const i = y * S + x;
+        hgt[i] += grain * (0.8 + 0.2 * Math.sin(y * 0.03));
+        const v = 1 + grain * 1.6;
+        paint(i, v, v * (1 - grain * 0.2), v * (1 - grain * 0.4));
+      }
+    }
+    for (const sx of [0, 64, 128, 192]) for (let y = 0; y < S; y++) for (let k = 0; k < 3; k++) { hgt[y * S + ((sx + k) % S)] -= 0.3; paint(y * S + ((sx + k) % S), 0.7, 0.68, 0.66); }
+    // knots
+    for (let i = 0; i < 5; i++) {
+      const cx = r() * S, cy = r() * S;
+      for (let y = -12; y < 12; y++) for (let x = -7; x < 7; x++) {
+        const d = Math.hypot(x / 7, y / 12); if (d > 1) continue;
+        const idx = ((Math.round(cy) + y + S) % S) * S + ((Math.round(cx) + x + S) % S);
+        hgt[idx] += Math.sin(d * 18) * 0.08; paint(idx, 0.8, 0.76, 0.72);
+      }
+    }
+  } else {
+    // skin / grain: soft mottling
+    for (let i = 0; i < 300; i++) {
+      const cx = r() * S, cy = r() * S, rad = 3 + r() * 10;
+      for (let y = Math.floor(cy - rad); y < cy + rad; y++) for (let x = Math.floor(cx - rad); x < cx + rad; x++) {
+        const d = Math.hypot(x - cx, y - cy) / rad; if (d > 1) continue;
+        hgt[((y + S) % S) * S + ((x + S) % S)] += (r() > 0.5 ? 1 : -1) * Math.cos(d * Math.PI / 2) * 0.06;
+      }
+    }
+  }
+
+  // painted top-lit gradient (hand-painted feel) for organic materials
+  if (kind !== 'steel' && kind !== 'brass') {
+    for (let y = 0; y < S; y++) { const v = 0.93 + 0.1 * (1 - y / S); for (let x = 0; x < S; x++) paint(y * S + x, v, v, v); }
+  }
+
+  const dc = makeCanvas(S), dg = dc.getContext('2d');
+  const di = dg.createImageData(S, S);
+  const rc = makeCanvas(S), rg = rc.getContext('2d');
+  const ri = rg.createImageData(S, S);
+  const nc = makeCanvas(S), ng = nc.getContext('2d');
+  const ni = ng.createImageData(S, S);
+  const H = (x, y) => hgt[((y + S) % S) * S + ((x + S) % S)];
+  const strength = { steel: 1.4, brass: 1.3, iron: 2.6, bone: 1.8, leather: 2.2, cloth: 2.0, wood: 2.6 }[kind] ?? 1.6;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, o = i * 4;
+    di.data[o] = Math.round(Math.min(1, dif[i * 3]) * 255);
+    di.data[o + 1] = Math.round(Math.min(1, dif[i * 3 + 1]) * 255);
+    di.data[o + 2] = Math.round(Math.min(1, dif[i * 3 + 2]) * 255);
+    di.data[o + 3] = 255;
+    const rv = Math.round(Math.max(0.04, Math.min(1, rgh[i])) * 255);
+    ri.data[o] = ri.data[o + 1] = ri.data[o + 2] = rv; ri.data[o + 3] = 255;
+    let dx = (H(x + 1, y) - H(x - 1, y)) * strength;
+    let dy = (H(x, y + 1) - H(x, y - 1)) * strength;
+    const len = Math.hypot(dx, dy, 1);
+    ni.data[o] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+    ni.data[o + 1] = Math.round((dy / len * 0.5 + 0.5) * 255); // canvas y down -> flip for GL
+    ni.data[o + 2] = Math.round((1 / len * 0.5 + 0.5) * 255);
+    ni.data[o + 3] = 255;
+  }
+  dg.putImageData(di, 0, 0); rg.putImageData(ri, 0, 0); ng.putImageData(ni, 0, 0);
+  const out = { map: dataTex(dc, true), roughnessMap: dataTex(rc, false), normalMap: dataTex(nc, false) };
+  surfCache[kind] = out;
+  return out;
+}
+
+const ENV_INTENSITY = { steel: 1.5, brass: 1.45, iron: 1.0, bone: 0.5, leather: 0.4, cloth: 0.3, wood: 0.4, skin: 0.4, grain: 0.45 };
+const METAL_BOOST = { steel: 0.85, brass: 0.9, iron: 0.72 };
+const NORMAL_SCALE = { steel: 0.35, brass: 0.3, iron: 0.7, bone: 0.45, leather: 0.6, cloth: 0.55, wood: 0.8, skin: 0.4, grain: 0.35 };
+
 const mats = new Map();
 export function sculptMat(color, opts = {}) {
-  const { roughness = 0.78, metalness = 0.05, emissive = 0x000000, emissiveIntensity = 0, grain = true, tex = 'grain' } = opts;
-  const key = [color, roughness, metalness, emissive, emissiveIntensity, grain, tex].join('_');
+  const { roughness = 0.78, metalness = 0.05, emissive = 0x000000, emissiveIntensity = 0, grain = true, tex = 'grain', smooth = false, surface = null } = opts;
+  const key = [color, roughness, metalness, emissive, emissiveIntensity, grain, tex, smooth, surface].join('_');
   if (mats.has(key)) return mats.get(key);
+  const kind = surface || (tex === 'steel' ? (metalness >= 0.4 && roughness >= 0.45 ? 'iron' : 'steel') : tex === 'leather' ? (roughness >= 0.9 ? 'cloth' : 'leather') : tex === 'skin' ? 'skin' : 'grain');
+  const surf = grain ? getSurface(kind) : null;
+  let rough = roughness, metal = metalness;
+  if (surf && METAL_BOOST[kind] !== undefined) { metal = Math.max(metal, METAL_BOOST[kind]); rough = Math.min(rough, kind === 'iron' ? 0.55 : 0.36); }
   const m = new THREE.MeshStandardMaterial({
     color,
-    roughness,
-    metalness,
+    roughness: rough,
+    metalness: metal,
     emissive,
     emissiveIntensity,
-    map: grain ? getTexture(tex) : null,
-    flatShading: true,
+    map: surf ? surf.map : null,
+    roughnessMap: surf ? surf.roughnessMap : null,
+    normalMap: surf ? surf.normalMap : null,
+    flatShading: !smooth,
+    envMapIntensity: surf ? (ENV_INTENSITY[kind] ?? 0.45) : 0.6,
   });
+  if (surf) { const ns = NORMAL_SCALE[kind] ?? 0.4; m.normalScale = new THREE.Vector2(ns, ns); }
   mats.set(key, m);
   return m;
 }
@@ -131,14 +312,14 @@ export const SM = {
   SKIN: { roughness: 0.74, metalness: 0.03, tex: 'skin' },
   LEATHER: { roughness: 0.86, metalness: 0.03, tex: 'leather' },
   CLOTH: { roughness: 0.92, metalness: 0.0, tex: 'leather' },
-  WOOD: { roughness: 0.82, metalness: 0.02 },
-  BONE: { roughness: 0.5, metalness: 0.02 },
+  WOOD: { roughness: 0.82, metalness: 0.02, surface: 'wood' },
+  BONE: { roughness: 0.5, metalness: 0.02, surface: 'bone' },
   // Lower metalness: with no environment map, high metalness renders dark bronze.
   STEEL: { roughness: 0.32, metalness: 0.38, tex: 'steel' },
   STEEL_EDGE: { roughness: 0.2, metalness: 0.3, tex: 'steel' },
   DARK_METAL: { roughness: 0.5, metalness: 0.4, tex: 'steel' },
   METAL: { roughness: 0.32, metalness: 0.38, tex: 'steel' },
-  BRASS: { roughness: 0.3, metalness: 0.55 },
+  BRASS: { roughness: 0.3, metalness: 0.55, surface: 'brass' },
   SOCKET: { roughness: 0.9, metalness: 0.0, grain: false },
   GLOW: { roughness: 0.25, metalness: 0.0, emissive: 0xffa51f, emissiveIntensity: 2.4, grain: false },
   GLOW_CORE: { roughness: 0.2, metalness: 0.0, emissive: 0xfff1a8, emissiveIntensity: 3.2, grain: false },

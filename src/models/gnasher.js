@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=7';
 
 // Gnasher — Lv 3 Heavy Bruiser (size reference on the Level 1 starter sheet).
 // Sculpted low-poly hero build: chunky crimson-orange blocky brute, big square

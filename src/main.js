@@ -1,13 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildDungeonRoom } from './dungeon-room.js';
-import { createModel as createGnasher } from './models/gnasher.js?v=6';
-import { createModel as createGoblin } from './models/goblin.js?v=6';
-import { createChamferedBoxGeometry } from './voxel-kit.js';
-import { createModel as createSkeleton } from './models/skeleton.js?v=6';
-import { createModel as createCaveLizard } from './models/cave-lizard.js?v=6';
-import { createModel as createNib } from './models/nib.js?v=6';
-import { createModel as createWisp } from './models/wisp.js?v=6';
-import { createModel as createWarlock } from './models/warlock.js?v=6';
+import { buildDungeonRoom } from './dungeon-room.js?v=7';
+import { createModel as createGnasher } from './models/gnasher.js?v=7';
+import { createModel as createGoblin } from './models/goblin.js?v=7';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=7';
+import { createModel as createSkeleton } from './models/skeleton.js?v=7';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=7';
+import { createModel as createNib } from './models/nib.js?v=7';
+import { createModel as createWisp } from './models/wisp.js?v=7';
+import { createModel as createWarlock } from './models/warlock.js?v=7';
+import { buildEnvironment } from './environment.js?v=7';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -17,6 +18,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
+// PS2/PSP pass: procedural dungeon+studio reflections (PMREM) for metal, gold and bone
+const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 820);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x130e18);
 scene.fog = new THREE.FogExp2(0x130e18, 0.028);
@@ -53,14 +56,20 @@ function updateCameraTransform() {
   camera.lookAt(lookTarget);
 }
 
+// Environment reflections
+try {
+  scene.environment = buildEnvironment(renderer);
+} catch (e) { console.warn('env map failed', e); }
+
 // Lighting: dark gothic ambient + warm key shadow light + cool dungeon rim
-const hemi = new THREE.HemisphereLight(0x6b5b8c, 0x1a1420, 0.95);
+const hemi = new THREE.HemisphereLight(0x7a6aa0, 0x2a1c22, 0.8);
 scene.add(hemi);
 
 const keyLight = new THREE.DirectionalLight(0xffdfb8, 1.85);
 keyLight.position.set(8, 14, 10);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.mapSize.set(IS_MOBILE ? 1024 : 2048, IS_MOBILE ? 1024 : 2048);
+keyLight.shadow.radius = 3;
 keyLight.shadow.camera.near = 2;
 keyLight.shadow.camera.far = 36;
 keyLight.shadow.camera.left = -9;
@@ -70,9 +79,17 @@ keyLight.shadow.camera.bottom = -9;
 keyLight.shadow.bias = -0.0008;
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0x7c8cff, 0.65);
+const rimLight = new THREE.DirectionalLight(0x6f9cff, 1.25);
 rimLight.position.set(-10, 6, -8);
 scene.add(rimLight);
+// subtle warm under-bounce so dark silhouettes lift off the stone
+const bounceLight = new THREE.DirectionalLight(0xff8a4a, 0.28);
+bounceLight.position.set(2, -3, 6);
+scene.add(bounceLight);
+// warm flickering torch fill near the squad (cheap, no shadow)
+const torchFill = new THREE.PointLight(0xff8c3a, 6, 9, 1.8);
+torchFill.position.set(-1.2, 2.2, 3.4);
+scene.add(torchFill);
 
 // Build Level 1 Dungeon Room
 const room = buildDungeonRoom();
@@ -107,7 +124,7 @@ buildUnits();
 // Mode: 'lineup' | 'patrol' | 'attack'
 const viewParam = new URLSearchParams(location.search).get('view');
 const VIEW_MODES = { skeleton: 'skeleton', goblin: 'closeup', lizard: 'lizard', gnasher: 'gnasher', nib: 'nib', wisp: 'wisp', warlock: 'warlock', room: 'lineup', patrol: 'patrol', attack: 'attack' };
-let mode = VIEW_MODES[viewParam] || 'warlock'; // default: Warlock Close-Up
+let mode = VIEW_MODES[viewParam] || 'skeleton'; // default: Skeleton Close-Up (PS2/PSP prototype)
 
 // Resize handling
 function onResize() {
@@ -240,24 +257,98 @@ function applyModeVisuals() {
     focus.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
     camState.targetZoom = closeupZoom() * (CLOSE_ZOOM[mode] ?? 1.0);
     lookTargetGoal.set(0, (CLOSE_LOOK[mode] || [0.66, 0])[0], (CLOSE_LOOK[mode] || [0.66, 0])[1]);
-    studioKey.intensity = 30;
-    studioRim.intensity = 1.9;
-    keyLight.intensity = 1.35;
-    rimLight.intensity = 0.9;
-    hemi.intensity = 0.62;
+    studioKey.intensity = 26;
+    studioRim.intensity = 2.2;
+    keyLight.intensity = 1.45;
+    rimLight.intensity = 1.35;
+    hemi.intensity = 0.55;
   } else {
     camState.targetZoom = 1.42;
     lookTargetGoal.set(0, 0.55, 0);
     studioKey.intensity = 0;
     studioRim.intensity = 0;
     keyLight.intensity = 1.85;
-    rimLight.intensity = 0.65;
-    hemi.intensity = 0.95;
+    rimLight.intensity = 1.1;
+    hemi.intensity = 0.8;
   }
   const sub = document.getElementById('subtitle');
   if (sub) sub.textContent = close
     ? (CLOSE_SUB[mode] || CLOSE_SUB.closeup) + ' · Lv ' + tier
     : 'Squad of 7 · Lv ' + tier + ' · Skeleton · Lizard · Goblin · Gnasher · Nib · Wisp · Warlock';
+}
+
+// ---------------------------------------------------------------------------
+// PS2/PSP atmosphere: grounded contact shadows under every monster (room view),
+// additive glow halos on torches, floating embers / dust motes.
+// ---------------------------------------------------------------------------
+const unitShadows = units.map(() => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.1), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, opacity: 0.85 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.006;
+  m.renderOrder = 1;
+  scene.add(m);
+  return m;
+});
+
+const glowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,200,120,0.55)');
+  grad.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const torchGlows = [];
+for (const torch of room.torches || []) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa04a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 }));
+  sp.position.copy(torch.flame.getWorldPosition(new THREE.Vector3()));
+  sp.scale.setScalar(1.5);
+  room.group.add(sp);
+  torchGlows.push({ sp, phase: torch.phase });
+}
+
+const DUST_N = IS_MOBILE ? 70 : 120;
+const dustPos = new Float32Array(DUST_N * 3);
+const dustSeed = [];
+for (let i = 0; i < DUST_N; i++) {
+  dustPos[i * 3] = (Math.random() - 0.5) * 11;
+  dustPos[i * 3 + 1] = Math.random() * 3.2;
+  dustPos[i * 3 + 2] = (Math.random() - 0.5) * 11;
+  dustSeed.push(Math.random() * 10);
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: glowTex, color: 0xffb070, size: 0.07, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+scene.add(dust);
+
+function updateAtmosphere(t) {
+  const close = isClose();
+  units.forEach((u, i) => {
+    const m = unitShadows[i];
+    if (!m) return;
+    m.visible = !close;
+    m.position.x = u.group.position.x;
+    m.position.z = u.group.position.z;
+  });
+  for (const tg of torchGlows) {
+    const f = 0.65 + Math.sin(t * 11 + tg.phase) * 0.08 + Math.sin(t * 19 + tg.phase) * 0.05;
+    tg.sp.material.opacity = f;
+    tg.sp.scale.setScalar(1.45 + Math.sin(t * 13 + tg.phase) * 0.12);
+  }
+  torchFill.intensity = 6 + Math.sin(t * 9.5) * 0.9 + Math.sin(t * 17.3) * 0.5;
+  const arr = dustGeo.attributes.position.array;
+  for (let i = 0; i < DUST_N; i++) {
+    arr[i * 3] += Math.sin(t * 0.4 + dustSeed[i]) * 0.0012;
+    arr[i * 3 + 1] += 0.0018 + Math.sin(t * 0.7 + dustSeed[i]) * 0.0008;
+    if (arr[i * 3 + 1] > 3.4) arr[i * 3 + 1] = 0.05;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+  dust.position.set(close ? 0 : 0, 0, 0);
+  dust.scale.setScalar(close ? 0.45 : 1);
 }
 
 // UI buttons
@@ -332,6 +423,7 @@ function tick() {
   updateCameraTransform();
 
   room.update(t);
+  updateAtmosphere(t);
 
   units.forEach((u, i) => {
     if (isClose() && u !== closeUnit()) return;
