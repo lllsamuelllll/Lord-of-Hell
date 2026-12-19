@@ -146,10 +146,13 @@ export function createModel(tier = 1) {
     const hand = new THREE.Group();
     hand.position.set(0, -0.14, 0);
     fore.add(hand);
-    add(hand, bevelBox(0.13, 0.10, 0.12, M.skin, 0.02), 0, 0, 0);
-    for (const kx of [-0.04, 0, 0.04]) add(hand, bevelBox(0.03, 0.055, 0.035, M.skinLit, 0.007), kx, -0.035, 0.055, 0.4, 0, 0);
-    for (const kx of [-0.04, 0, 0.04]) add(hand, cone(0.011, 0.03, M.claw, 4), kx, -0.07, 0.075, Math.PI - 0.4, 0, 0);
-    add(hand, bevelBox(0.035, 0.06, 0.04, M.skinDark, 0.008), -side * 0.07, 0.0, 0.02);
+    // right hand is rebuilt below as a closed fist gripping the pickaxe
+    if (side > 0) add(hand, bevelBox(0.13, 0.10, 0.12, M.skin, 0.02), 0, 0, 0);
+    if (side > 0) {
+      for (const kx of [-0.04, 0, 0.04]) add(hand, bevelBox(0.03, 0.055, 0.035, M.skinLit, 0.007), kx, -0.035, 0.055, 0.4, 0, 0);
+      for (const kx of [-0.04, 0, 0.04]) add(hand, cone(0.011, 0.03, M.claw, 4), kx, -0.07, 0.075, Math.PI - 0.4, 0, 0);
+      add(hand, bevelBox(0.035, 0.06, 0.04, M.skinDark, 0.008), -side * 0.07, 0.0, 0.02);
+    }
     return { pivot, fore, hand };
   }
   const R = makeArm(-1);
@@ -157,15 +160,37 @@ export function createModel(tier = 1) {
   const rightArm = R.pivot;
   const leftArm = L.pivot;
 
-  // pickaxe in right hand, resting up over the shoulder
+  // pickaxe in right hand, gripped upright in a closed fist
   const pick = new THREE.Group();
   {
     // Carried upright in the right fist, leaning outward and slightly forward,
     // so the shaft + head stay clear of the vest, belt and torso (Lv 1-5).
+    // Grip frame: +Y runs up the shaft; the handle passes through the fist.
     pick.position.set(0, -0.01, 0.02);
     pick.rotation.x = 0.5;
     pick.rotation.z = 0.28 + 0.22;
     R.hand.add(pick);
+    const grip = new THREE.Group();
+    pick.add(grip);
+    // palm / back of the fist on the inner-back side of the handle
+    add(grip, bevelBox(0.125, 0.105, 0.06, M.skin, 0.02), 0, 0.0, -0.056);
+    // wrist stub connecting the fist back to the forearm
+    add(grip, bevelBox(0.10, 0.06, 0.07, M.skinDark, 0.018), 0.0, 0.055, -0.06, 0.3, 0, 0);
+    // knuckle ridge along the outer side
+    add(grip, bevelBox(0.045, 0.10, 0.085, M.skinLit, 0.016), -0.066, -0.002, -0.012);
+    // four curled fingers wrapping from the knuckles around the front of the handle
+    const fy = [0.036, 0.012, -0.012, -0.036];
+    fy.forEach((y, i) => {
+      add(grip, bevelBox(0.034, 0.022, 0.07, M.skin, 0.008), -0.052, y, 0.022);          // outer segment
+      add(grip, bevelBox(0.075, 0.022, 0.034, M.skin, 0.008), -0.012, y, 0.05);          // front segment over the handle
+      add(grip, bevelBox(0.03, 0.022, 0.04, M.skinLit, 0.007), 0.036, y, 0.034, 0, 0, 0.5); // curled fingertip
+      add(grip, cone(0.009, 0.022, M.claw, 4), 0.046, y, 0.012, Math.PI / 2 + 0.6, 0, 0);
+    });
+    // thumb wrapping over the top/inside of the handle, opposing the fingers
+    add(grip, bevelBox(0.04, 0.05, 0.06, M.skinDark, 0.012), 0.064, 0.03, -0.03);
+    add(grip, bevelBox(0.036, 0.03, 0.075, M.skin, 0.01), 0.05, 0.052, 0.012, -0.25, 0, 0.35);
+    add(grip, bevelBox(0.05, 0.028, 0.034, M.skinLit, 0.009), 0.012, 0.056, 0.046);
+    add(grip, cone(0.009, 0.022, M.claw, 4), -0.018, 0.056, 0.05, Math.PI / 2, 0, -Math.PI / 2);
     const reinforced = tier >= 3;
     add(pick, bevelBox(0.04, 0.62, 0.04, M.wood, 0.007), 0, 0.16, 0);
     for (const y of [-0.08, -0.04, 0.0]) add(pick, bevelBox(0.046, 0.02, 0.046, M.woodDark, 0.004), 0, y, 0);
@@ -201,12 +226,16 @@ export function createModel(tier = 1) {
     add(chest, bevelBox(0.05, 0.30, 0.02, M.vestDark, 0.005), 0, 0.19, 0.15, 0, 0, 0.6);
   }
   if (tier >= 3) {
-    // grey miner's helmet with glowing front lamp + leather bracers
-    add(head, taperBox(0.50, 0.42, 0.40, 0.34, 0.10, M.ironLit), 0, 0.41, -0.01);
-    add(head, bevelBox(0.54, 0.025, 0.46, M.iron, 0.006), 0, 0.365, -0.01);
-    add(head, bevelBox(0.04, 0.06, 0.44, M.iron, 0.006), 0, 0.46, -0.01);
+    // grey miner's helmet with glowing front lamp (Lv 3-4 only: at Lv 5 the gold
+    // foreman helmet replaces it, so the iron shell never z-fights with the gold)
+    if (tier < 5) {
+      add(head, taperBox(0.50, 0.42, 0.40, 0.34, 0.10, M.ironLit), 0, 0.41, -0.01);
+      add(head, bevelBox(0.54, 0.025, 0.46, M.iron, 0.006), 0, 0.365, -0.01);
+      add(head, bevelBox(0.04, 0.06, 0.44, M.iron, 0.006), 0, 0.46, -0.01);
+    }
     add(head, bevelBox(0.08, 0.07, 0.04, M.ironDark, 0.008), 0, 0.385, F + 0.03);
     add(head, bevelBox(0.055, 0.05, 0.02, M.lamp, 0.004), 0, 0.385, F + 0.055);
+    // leather bracers
     for (const arm of [R, L]) add(arm.fore, bevelBox(0.12, 0.07, 0.12, M.vestDark, 0.01), 0, -0.07, 0);
   }
   if (tier >= 4) {

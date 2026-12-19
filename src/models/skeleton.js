@@ -252,6 +252,7 @@ export function createModel(tier = 1) {
   const leftArm = L.pivot;
 
   // --- weathered forged-steel shortsword in the right hand
+  let swordBlade = null;
   {
     const w = new THREE.Group();
     w.position.set(0, -0.04, 0.02);
@@ -269,7 +270,8 @@ export function createModel(tier = 1) {
     add(w, bevelBox(tier >= 4 ? 0.22 : 0.17, 0.03, 0.045, tier >= 4 ? M.ironDark : M.iron, 0.006), 0, -0.025, 0);
     // blade pointing down/forward
     const bg = new THREE.Group();
-    bg.rotation.x = 0.35;   // blade leans slightly forward in the ready stance
+    swordBlade = bg;
+    bg.rotation.x = -1.2;   // ready stance: blade points forward (+Z), ~25° above horizontal, grip across the fist
     w.add(bg);
     const jag = big ? [[bladeW, -bladeLen * 0.55], [bladeW * 0.8, -bladeLen * 0.62], [bladeW, -bladeLen * 0.70]] : [];
     const outline = [
@@ -345,6 +347,9 @@ export function createModel(tier = 1) {
     group: root,
     parts: { body, head, leftArm, rightArm, leftLeg, rightLeg },
     animate(state, t, dt) {
+      // idle/walk: blade held forward (~25° up). During the overhead chop the wrist
+      // rolls back to the approved chop angle so the strike still lands forward/down.
+      if (swordBlade) swordBlade.rotation.x = -1.2;
       if (state === 'walk') {
         const w = Math.sin(t * 8.5);
         body.position.y = Math.abs(w) * 0.035;
@@ -366,6 +371,14 @@ export function createModel(tier = 1) {
         body.rotation.set(lean, (swing + 0.35) * 0.08, 0);
         body.position.y = 0;
         rightArm.rotation.x = swing;
+        if (swordBlade) {
+          let k;
+          if (cyc < 0.26) k = 0;
+          else if (cyc < 0.50) k = ease((cyc - 0.26) / 0.24);
+          else if (cyc < 0.66) k = 1;
+          else k = 1 - ease((cyc - 0.66) / 0.34);
+          swordBlade.rotation.x = -1.2 + k * (0.35 + 1.2);
+        }
         leftArm.rotation.x = -0.3 - lean * 0.5;
         head.rotation.set(0.04 + lean * 0.4, 0, 0);
         leftLeg.rotation.x = 0;

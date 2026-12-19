@@ -181,50 +181,65 @@ export function createModel(tier = 1) {
     const ember = sculptMat(0xff6a1a, { roughness: 0.3, metalness: 0.1, emissive: 0xff5208, emissiveIntensity: 2.8, grain: false });
     const spike = sculptMat(0xa9b1b9, SM.STEEL_EDGE);
 
-    // Lv 2: spiked iron collar around the neck
-    add(chest, bevelBox(0.80, 0.08, 0.52, iron, 0.014), 0, 0.585, 0.0);
-    add(chest, bevelBox(0.82, 0.022, 0.54, ironLit, 0.005), 0, 0.62, 0.0);
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI * 0.85 + (i / 6) * Math.PI * 1.7;
-      // spike points straight out from the collar, horizontally (a quaternion avoids Euler-order tilt)
-      const sp = cone(0.028, 0.11, ironLit, 4);
-      sp.position.set(Math.sin(a) * 0.46, 0.585, Math.cos(a) * 0.30);
-      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).normalize());
-      chest.add(sp);
+    // Lv 2: thick studded iron-banded belt + forearm bracers.
+    // (The old spiked collar sat at face height and put a spike in the middle of his
+    // forehead, because the face is built straight onto the torso. Removed entirely.)
+    add(chest, bevelBox(0.64, 0.12, 0.47, ironDark, 0.014), 0, 0.07, 0);
+    add(chest, bevelBox(0.65, 0.025, 0.48, iron, 0.005), 0, 0.125, 0);
+    for (const sx of [-0.24, -0.16, 0.16, 0.24]) {
+      add(chest, bevelBox(0.035, 0.035, 0.02, ironLit, 0.005), sx, 0.07, 0.24);
+      add(chest, bevelBox(0.035, 0.035, 0.02, ironLit, 0.005), sx, 0.07, -0.24);
     }
-    for (const sx of [-0.14, -0.07, 0, 0.07, 0.14]) add(chest, bevelBox(0.025, 0.025, 0.015, ironLit, 0.004), sx, 0.585, 0.265);
+    [-0.2, -0.1, 0, 0.1, 0.2].forEach((sx) => add(chest, bevelBox(0.03, 0.03, 0.02, ironLit, 0.004), sx, 0.07, -0.24));
+    const foreOf = (p) => p.children.find((c) => c.isGroup);
+    for (const p of [leftArm, rightArm]) {
+      const fore = foreOf(p);
+      add(fore, bevelBox(0.245, 0.11, 0.245, ironDark, 0.016), 0, -0.075, 0);
+      add(fore, bevelBox(0.255, 0.022, 0.255, iron, 0.005), 0, -0.03, 0);
+      [-0.06, 0, 0.06].forEach((sx) => add(fore, bevelBox(0.028, 0.028, 0.018, ironLit, 0.004), sx, -0.08, 0.126));
+    }
 
     if (tier >= 3) {
-      // bigger horns with bone-white tips
+      // taller twin side horns seated on the existing horn stacks, bone-white tips (gold at Lv 5)
       [-1, 1].forEach((s) => {
-        add(head, bevelBox(0.15, 0.12, 0.15, M.horn, 0.016), s * 0.17, 0.86, -0.02);
-        add(head, cone(0.065, 0.14, boneTip, 4), s * 0.17, 0.985, -0.02, 0, Math.PI / 4, 0);
+        add(head, bevelBox(0.15, 0.13, 0.15, M.horn, 0.016), s * 0.17, 0.875, -0.02);
+        add(head, cone(0.065, 0.15, tier >= 5 ? gold : boneTip, 4), s * 0.17, 1.005, -0.02, 0, Math.PI / 4, 0);
       });
+      // spiked shin / ankle guards wrapped outside the shins
+      for (const leg of [leftLeg, rightLeg]) {
+        add(leg, bevelBox(0.30, 0.13, 0.31, ironDark, 0.016), 0, -0.225, 0.01);
+        add(leg, bevelBox(0.31, 0.022, 0.32, iron, 0.005), 0, -0.168, 0.01);
+        [-1, 1].forEach((s) => add(leg, cone(0.026, 0.08, spike, 4), s * 0.165, -0.225, 0.03, 0, 0, s * -Math.PI / 2));
+        add(leg, cone(0.026, 0.08, spike, 4), 0, -0.225, 0.185, Math.PI / 2, 0, 0);
+      }
     }
     if (tier >= 4) {
-      // iron shoulder plates + iron chest plate with gold buckle
+      // iron shoulder pauldrons sitting on top of the shoulder plates, spikes angled outward
       [-1, 1].forEach((s) => {
         const p = s > 0 ? leftArm : rightArm;
-        add(p, bevelBox(0.30, 0.12, 0.34, iron, 0.024), s * 0.02, 0.06, 0, 0, 0, s * -0.12);
-        add(p, cone(0.035, 0.11, spike, 4), s * 0.10, 0.15, 0, 0, 0, s * -0.4);
+        add(p, bevelBox(0.30, 0.10, 0.34, iron, 0.022), s * 0.03, 0.075, 0, 0, 0, s * -0.12);
+        add(p, cone(0.035, 0.12, spike, 4), s * 0.11, 0.17, 0, 0, 0, s * -0.45);
       });
-      add(chest, bevelBox(0.50, 0.24, 0.035, iron, 0.01), 0, 0.33, 0.235);
-      add(chest, bevelBox(0.12, 0.08, 0.02, gold, 0.005), 0, 0.30, 0.26);
-      [-1, 1].forEach((s) => add(chest, bevelBox(0.03, 0.03, 0.015, ironLit, 0.004), s * 0.20, 0.40, 0.256));
+      // iron belly / waist plate below the jaw, clearly in front of the torso surface
+      add(chest, bevelBox(0.44, 0.15, 0.035, iron, 0.01), 0, 0.215, 0.262);
+      [-1, 1].forEach((s) => add(chest, bevelBox(0.03, 0.03, 0.015, ironLit, 0.004), s * 0.18, 0.215, 0.284));
     }
     if (tier >= 5) {
-      // Overlord: gold horns, gold armour trim, ember chest rune, iron-knuckled fists
+      // Overlord: gold horn bands, gold trim clearly above the pauldrons, iron gauntlets larger
+      // than the fists, glowing ember belt buckle in front of the belt
       [-1, 1].forEach((s) => {
-        add(head, cone(0.07, 0.16, gold, 4), s * 0.17, 0.99, -0.02, 0, Math.PI / 4, 0);
-        add(head, bevelBox(0.16, 0.03, 0.16, gold, 0.006), s * 0.17, 0.80, -0.02);
+        add(head, bevelBox(0.165, 0.03, 0.165, gold, 0.006), s * 0.17, 0.815, -0.02);
         const p = s > 0 ? leftArm : rightArm;
-        add(p, bevelBox(0.31, 0.025, 0.35, gold, 0.006), s * 0.02, 0.125, 0, 0, 0, s * -0.12);
-        add(p, bevelBox(0.26, 0.21, 0.24, ironDark, 0.025), 0, -0.25, 0.01);
-        for (const kx of [-0.075, -0.025, 0.025, 0.075]) add(p, bevelBox(0.044, 0.035, 0.025, gold, 0.005), kx, -0.19, 0.135);
+        add(p, bevelBox(0.31, 0.025, 0.35, gold, 0.006), s * 0.03, 0.14, 0, 0, 0, s * -0.12);
+        const fore = foreOf(p);
+        add(fore, bevelBox(0.28, 0.22, 0.26, ironDark, 0.024), 0, -0.25, 0.01);
+        add(fore, bevelBox(0.29, 0.03, 0.27, gold, 0.006), 0, -0.15, 0.01);
+        for (const kx of [-0.075, -0.025, 0.025, 0.075]) add(fore, bevelBox(0.044, 0.04, 0.03, gold, 0.005), kx, -0.19, 0.148);
       });
-      add(chest, bevelBox(0.52, 0.025, 0.04, gold, 0.005), 0, 0.455, 0.235);
-      add(chest, bevelBox(0.52, 0.025, 0.04, gold, 0.005), 0, 0.205, 0.235);
-      add(chest, bevelBox(0.06, 0.06, 0.02, ember, 0.004), 0, 0.36, 0.258, 0, 0, Math.PI / 4);
+      add(chest, bevelBox(0.45, 0.022, 0.04, gold, 0.005), 0, 0.298, 0.272);
+      add(chest, bevelBox(0.45, 0.022, 0.04, gold, 0.005), 0, 0.132, 0.272);
+      add(chest, bevelBox(0.15, 0.10, 0.03, gold, 0.006), 0, 0.07, 0.252);
+      add(chest, bevelBox(0.07, 0.06, 0.025, ember, 0.004), 0, 0.07, 0.272, 0, 0, Math.PI / 4);
     }
   }
 

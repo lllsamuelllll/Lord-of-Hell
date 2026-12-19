@@ -1,13 +1,13 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { buildDungeonRoom } from './dungeon-room.js';
-import { createModel as createGnasher } from './models/gnasher.js';
-import { createModel as createGoblin } from './models/goblin.js';
+import { createModel as createGnasher } from './models/gnasher.js?v=5';
+import { createModel as createGoblin } from './models/goblin.js?v=5';
 import { createChamferedBoxGeometry } from './voxel-kit.js';
-import { createModel as createSkeleton } from './models/skeleton.js';
-import { createModel as createCaveLizard } from './models/cave-lizard.js';
-import { createModel as createNib } from './models/nib.js';
-import { createModel as createWisp } from './models/wisp.js';
-import { createModel as createWarlock } from './models/warlock.js';
+import { createModel as createSkeleton } from './models/skeleton.js?v=5';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=5';
+import { createModel as createNib } from './models/nib.js?v=5';
+import { createModel as createWisp } from './models/wisp.js?v=5';
+import { createModel as createWarlock } from './models/warlock.js?v=5';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
