@@ -1,19 +1,19 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildDungeonRoom } from './dungeon-room.js?v=14';
-import { createModel as createGnasher } from './models/gnasher.js?v=14';
-import { createModel as createGoblin } from './models/goblin.js?v=14';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=14';
-import { createModel as createSkeleton } from './models/skeleton.js?v=14';
-import { createModel as createCaveLizard } from './models/cave-lizard.js?v=14';
-import { createModel as createNib } from './models/nib.js?v=14';
-import { createModel as createWisp } from './models/wisp.js?v=14';
-import { createModel as createWarlock } from './models/warlock.js?v=14';
-import { buildEnvironment } from './environment.js?v=14';
-import { createModel as createScout } from './models/scout.js?v=14';
-import { createModel as createKnight } from './models/knight.js?v=14';
-import { createModel as createMarshal } from './models/marshal.js?v=14';
-import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=14';
-import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom } from './models/rooms.js?v=14';
+import { buildDungeonRoom } from './dungeon-room.js?v=15';
+import { createModel as createGnasher } from './models/gnasher.js?v=15';
+import { createModel as createGoblin } from './models/goblin.js?v=15';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=15';
+import { createModel as createSkeleton } from './models/skeleton.js?v=15';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=15';
+import { createModel as createNib } from './models/nib.js?v=15';
+import { createModel as createWisp } from './models/wisp.js?v=15';
+import { createModel as createWarlock } from './models/warlock.js?v=15';
+import { buildEnvironment } from './environment.js?v=15';
+import { createModel as createScout } from './models/scout.js?v=15';
+import { createModel as createKnight } from './models/knight.js?v=15';
+import { createModel as createMarshal } from './models/marshal.js?v=15';
+import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=15';
+import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom } from './models/rooms.js?v=15';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -397,6 +397,7 @@ function applyTier(next) {
   if (next !== tier) {
     tier = next;
     buildUnits();
+    settleUnits();
     goblin = units.find((u) => u.name === 'Goblin');
     lizard = units.find((u) => u.name === 'Cave Lizard');
     gnasher = units.find((u) => u.name === 'Gnasher');
@@ -443,6 +444,240 @@ function resolvePillars(pos, radius = 0.55) {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// ?v=15: 2D monster collision & separation physics (Room / Patrol / Attack).
+// Circles per monster, soft sideways avoidance steering, then an iterative
+// solid position solver (monster-monster, obstacles, walls) every frame.
+// ---------------------------------------------------------------------------
+const COLLISION_RADIUS = {
+  'Gnasher': 0.52,
+  'Cave Lizard': 0.58,
+  'Goblin': 0.44,
+  'Skeleton': 0.46,
+  'Warlock': 0.46,
+  'Nib': 0.38,
+  'Wisp': 0.42,
+};
+const PAIR_SKIN = 0.04;      // breathing gap between bodies while walking
+const MELEE_GAP = 0.08;      // attack: striking distance
+const AVOID_RANGE = 0.55;    // soft steering starts this far before contact
+const SOLVER_ITERS = 4;
+const WALL_IN = 5.6;         // inner face of the north/west walls; floor edge on south/east
+const PHYS_MODES = ['lineup', 'patrol', 'attack'];
+
+// Solid footprints: pillars + furnished rooms (from dungeon-room) + landmarks + braziers.
+const SOLIDS = [
+  ...room.pillars.map((p) => ({ x: p.x, z: p.z, radius: p.radius })),
+  { x: -3.3, z: -3.4, radius: 0.96 },   // Dungeon Heart + pedestal
+  { x: 3.4, z: -5.38, radius: 0.8 },    // Creature Portal
+  { x: -0.2, z: 4.6, radius: 0.36 },    // brazier (front)
+  { x: -1.9, z: -4.45, radius: 0.36 },  // brazier (back)
+];
+
+function unitRadius(u) {
+  return (COLLISION_RADIUS[u.name] ?? 0.45) * (u.group.scale.x || 1);
+}
+const invMass = (u) => 1 / (unitRadius(u) * unitRadius(u));
+
+function initPhysics(u, i) {
+  u.ci = i;
+  u.vx = 0; u.vz = 0;
+  u.sx = 0; u.sz = 0;           // steering intent (direction * speed)
+  u.prevX = u.pos.x; u.prevZ = u.pos.z;
+  u.partner = -1;
+}
+
+// Attack: mutual sparring pairs by nearest neighbour (odd one out drills the nearest).
+function assignPartners() {
+  const n = units.length;
+  const near = units.map((u, i) => {
+    let best = -1, bd = Infinity;
+    units.forEach((o, j) => {
+      if (j === i) return;
+      const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
+      if (d < bd) { bd = d; best = j; }
+    });
+    return best;
+  });
+  const taken = new Array(n).fill(false);
+  units.forEach((u) => { u.partner = -1; });
+  for (let i = 0; i < n; i++) {
+    if (taken[i]) continue;
+    const j = near[i];
+    if (j >= 0 && !taken[j] && near[j] === i) { units[i].partner = j; units[j].partner = i; taken[i] = taken[j] = true; }
+  }
+  for (let i = 0; i < n; i++) if (!taken[i]) units[i].partner = near[i];
+}
+
+// Soft avoidance: bend the intended step sideways around monsters/obstacles ahead.
+function steerStep(u, i, dx, dz, dt) {
+  const sp = Math.hypot(dx, dz);
+  if (sp < 1e-6) return [dx, dz];
+  const hx = dx / sp, hz = dz / sp;
+  let lx = 0, lz = 0;
+  const consider = (ox, oz, range, side) => {
+    const rx = ox - u.pos.x, rz = oz - u.pos.z;
+    const d = Math.hypot(rx, rz);
+    if (d >= range || d < 1e-5) return;
+    const ahead = (rx * hx + rz * hz) / d;
+    if (ahead < 0.15) return;                    // only things in front
+    // lateral offset of the obstacle relative to heading (left normal = (-hz, hx))
+    const lat = (rx * -hz + rz * hx) / d;
+    let s = side;
+    if (Math.abs(lat) > 0.08) s = lat > 0 ? -1 : 1;  // dodge to the opposite side
+    const w = (1 - d / range) * Math.min(1, ahead) * 0.9;
+    lx += -hz * s * w; lz += hx * s * w;
+  };
+  units.forEach((o, j) => {
+    if (j === i) return;
+    if (mode === 'attack' && u.partner === j) return; // sparring partner: close in, don't dodge
+    consider(o.pos.x, o.pos.z, unitRadius(u) + unitRadius(o) + AVOID_RANGE, (i + j) % 2 ? 1 : -1);
+  });
+  for (const ob of SOLIDS) consider(ob.x, ob.z, ob.radius + unitRadius(u) + AVOID_RANGE, i % 2 ? 1 : -1);
+  let ndx = dx + lx * sp, ndz = dz + lz * sp;
+  const nsp = Math.hypot(ndx, ndz);
+  if (nsp > sp * 1.25) { ndx *= sp * 1.25 / nsp; ndz *= sp * 1.25 / nsp; }
+  return [ndx, ndz];
+}
+
+function pushOutOfSolids(u) {
+  const r = unitRadius(u);
+  for (const ob of SOLIDS) {
+    let dx = u.pos.x - ob.x, dz = u.pos.z - ob.z;
+    let d = Math.hypot(dx, dz);
+    const minD = ob.radius + r;
+    if (d >= minD) continue;
+    if (d < 1e-5) { dx = 1; dz = 0; d = 1; }
+    u.pos.x = ob.x + (dx / d) * minD;
+    u.pos.z = ob.z + (dz / d) * minD;
+    // kill inward velocity
+    const nx = dx / d, nz = dz / d;
+    const vn = u.vx * nx + u.vz * nz;
+    if (vn < 0) { u.vx -= vn * nx; u.vz -= vn * nz; }
+  }
+  const lim = WALL_IN - r;
+  if (u.pos.x < -lim) { u.pos.x = -lim; if (u.vx < 0) u.vx = 0; }
+  if (u.pos.x > lim) { u.pos.x = lim; if (u.vx > 0) u.vx = 0; }
+  if (u.pos.z < -lim) { u.pos.z = -lim; if (u.vz < 0) u.vz = 0; }
+  if (u.pos.z > lim) { u.pos.z = lim; if (u.vz > 0) u.vz = 0; }
+}
+
+function solvePair(a, b, i, j, gap) {
+  let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+  let d = Math.hypot(dx, dz);
+  const minD = unitRadius(a) + unitRadius(b) + gap;
+  if (d >= minD) return false;
+  let nx, nz;
+  if (d < 1e-4) { const ang = (i * 2.399 + j * 0.7); nx = Math.cos(ang); nz = Math.sin(ang); d = 0; }
+  else { nx = dx / d; nz = dz / d; }
+  const pen = minD - d;
+  const wa = invMass(a), wb = invMass(b), ws = wa + wb;
+  a.pos.x -= nx * pen * (wa / ws); a.pos.z -= nz * pen * (wa / ws);
+  b.pos.x += nx * pen * (wb / ws); b.pos.z += nz * pen * (wb / ws);
+  // cancel only the closing component of relative velocity -> slide past, no jitter
+  const rvn = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+  if (rvn < 0) {
+    const imp = -rvn / ws;
+    a.vx -= nx * imp * wa; a.vz -= nz * imp * wa;
+    b.vx += nx * imp * wb; b.vz += nz * imp * wb;
+  }
+  return true;
+}
+
+function solveCollisions(gap = PAIR_SKIN, iters = SOLVER_ITERS) {
+  const n = units.length;
+  for (let it = 0; it < iters; it++) {
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) solvePair(units[i], units[j], i, j, gap);
+    for (const u of units) pushOutOfSolids(u);
+  }
+  // final safety pass: guarantee solids/walls, then pairs again, then solids again
+  for (const u of units) pushOutOfSolids(u);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) solvePair(units[i], units[j], i, j, gap);
+  for (const u of units) pushOutOfSolids(u);
+}
+
+// Frame-0 settle: lineup/home spots must already satisfy every constraint (no pop on load).
+function settleUnits() {
+  units.forEach((u, i) => initPhysics(u, i));
+  for (let k = 0; k < 12; k++) solveCollisions(PAIR_SKIN, SOLVER_ITERS);
+  for (const u of units) { u.home.set(u.pos.x, 0, u.pos.z); u.group.position.copy(u.pos); u.vx = u.vz = 0; }
+}
+settleUnits();
+
+window.__lohStep = (dt, t) => stepUnits(dt, t);
+window.__lohSetMode = (m) => { mode = m; };
+window.__lohPhysics = () => ({
+  mode,
+  units: units.map((u) => ({ name: u.name, x: u.pos.x, z: u.pos.z, r: unitRadius(u), partner: u.partner })),
+  solids: SOLIDS, wall: WALL_IN, skin: PAIR_SKIN, melee: MELEE_GAP,
+});
+
+function stepUnits(dt, t) {
+  const physActive = PHYS_MODES.includes(mode);
+  if (physActive && mode === 'attack' && prevPhysMode !== 'attack') assignPartners();
+  units.forEach((u, i) => {
+    if (isClose() && (isWorld() || u !== closeUnit())) return;
+    if (isClose()) {
+      u.group.position.set(0, 0, 0);
+      u.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
+      u.animate(new URLSearchParams(location.search).get('anim') === 'attack' ? 'attack' : 'idle', t, dt);
+      return;
+    }
+    u.prevX = u.pos.x; u.prevZ = u.pos.z;
+    let dx = 0, dz = 0;
+    if (mode === 'patrol') {
+      const ang = t * (0.65 + i * 0.1) + u.phase;
+      const rx = 2.6 - (i % 2) * 0.9;
+      const rz = 2.1 + (i % 2) * 0.7;
+      const tx = Math.cos(ang) * rx;
+      const tz = Math.sin(ang) * rz + 0.6;
+      dx = (tx - u.pos.x) * dt * 2.2;
+      dz = (tz - u.pos.z) * dt * 2.2;
+    } else if (mode === 'attack') {
+      const p = units[u.partner];
+      if (p) {
+        const px = p.pos.x - u.pos.x, pz = p.pos.z - u.pos.z;
+        const d = Math.hypot(px, pz);
+        const want = unitRadius(u) + unitRadius(p) + MELEE_GAP + 0.02;
+        if (d > want) {
+          const step = Math.min(d - want, 1.5 * dt) * 0.5; // each of the pair covers half
+          dx = (px / d) * step; dz = (pz / d) * step;
+        }
+      }
+    } else {
+      const k = Math.min(1, dt * 6);
+      dx = (u.home.x - u.pos.x) * k;
+      dz = (u.home.z - u.pos.z) * k;
+    }
+    u.sx = dx; u.sz = dz;
+    if (physActive && dt > 0) [dx, dz] = steerStep(u, i, dx, dz, dt);
+    u.pos.x += dx; u.pos.z += dz;
+    if (dt > 0) { u.vx = dx / dt; u.vz = dz / dt; }
+  });
+
+  if (physActive) solveCollisions(PAIR_SKIN, SOLVER_ITERS);
+
+  units.forEach((u, i) => {
+    if (isClose()) return;
+    u.group.position.copy(u.pos);
+    const vx = u.pos.x - u.prevX, vz = u.pos.z - u.prevZ;
+    if (mode === 'patrol') {
+      if (Math.hypot(vx, vz) > 0.001) u.group.rotation.y = Math.atan2(vx, vz);
+      u.animate('walk', t + i, dt);
+    } else if (mode === 'attack') {
+      const p = units[u.partner];
+      if (p) u.group.rotation.y = Math.atan2(p.pos.x - u.pos.x, p.pos.z - u.pos.z);
+      u.animate('attack', t + i * 0.7, dt);
+    } else {
+      u.group.rotation.y = u.angle;
+      u.animate(new URLSearchParams(location.search).get('anim') === 'attack' ? 'attack' : 'idle', t + i * 0.7, dt);
+    }
+  });
+  prevPhysMode = physActive ? mode : prevPhysMode;
+}
+
+let prevPhysMode = '';
 const clock = new THREE.Clock();
 function tick() {
   requestAnimationFrame(tick);
@@ -469,35 +704,7 @@ function tick() {
     const a = new URLSearchParams(location.search).get('anim');
     h.animate(a === 'attack' ? 'attack' : (a === 'walk' || a === 'patrol') ? 'walk' : 'idle', t, dt);
   }
-  units.forEach((u, i) => {
-    if (isClose() && (isWorld() || u !== closeUnit())) return;
-    if (isClose()) {
-      u.group.position.set(0, 0, 0);
-      u.group.rotation.y = CLOSE_YAW[mode] ?? 0.2;
-      u.animate(new URLSearchParams(location.search).get('anim') === 'attack' ? 'attack' : 'idle', t, dt);
-    } else if (mode === 'patrol') {
-      const ang = t * (0.65 + i * 0.1) + u.phase;
-      const rx = 2.6 - (i % 2) * 0.9;
-      const rz = 2.1 + (i % 2) * 0.7;
-      const tx = Math.cos(ang) * rx;
-      const tz = Math.sin(ang) * rz + 0.6;
-      const prevX = u.pos.x, prevZ = u.pos.z;
-      u.pos.x += (tx - u.pos.x) * dt * 2.2;
-      u.pos.z += (tz - u.pos.z) * dt * 2.2;
-      resolvePillars(u.pos, i === 3 ? 0.68 : 0.45);
-      u.group.position.copy(u.pos);
-      const vx = u.pos.x - prevX, vz = u.pos.z - prevZ;
-      if (Math.hypot(vx, vz) > 0.001) {
-        u.group.rotation.y = Math.atan2(vx, vz);
-      }
-      u.animate('walk', t + i, dt);
-    } else {
-      u.pos.lerp(u.home, Math.min(1, dt * 6));
-      u.group.position.copy(u.pos);
-      u.group.rotation.y = u.angle;
-      u.animate((mode === 'attack' || new URLSearchParams(location.search).get('anim') === 'attack') ? 'attack' : 'idle', t + i * 0.7, dt);
-    }
-  });
+  stepUnits(dt, t);
 
   renderer.render(scene, camera);
 
