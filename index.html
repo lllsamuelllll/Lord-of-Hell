@@ -29,14 +29,14 @@
     #fps { font-weight: 700; font-size: 12px; color: #9ee37d; font-variant-numeric: tabular-nums; }
     .hud-bottom {
       position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); left: 8px; right: 8px;
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
     }
     button {
       background: linear-gradient(180deg, #4b1d28, #2d111a);
       color: #f6e7cb;
       border: 1px solid #b88a44;
       border-radius: 9px;
-      padding: 9px 13px;
+      padding: 9px 9px;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -48,6 +48,7 @@
       color: #fff8e6;
     }
     button:active { transform: scale(0.96); }
+      @media (max-width: 480px) { button { padding: 8px 7px; font-size: 12px; } .hud-bottom { gap: 4px; } }
   </style>
 </head>
 <body>

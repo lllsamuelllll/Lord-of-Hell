@@ -215,8 +215,8 @@ function applyModeVisuals() {
     focus.pos.set(0, 0, 0);
     focus.group.position.set(0, 0, 0);
     focus.group.rotation.y = mode === 'lizard' ? -0.35 : 0.2;
-    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.56 : closeupZoom();
-    lookTargetGoal.set(0, mode === 'lizard' ? 0.42 : 0.66, mode === 'lizard' ? -0.05 : 0);
+    camState.targetZoom = mode === 'lizard' ? closeupZoom() * 0.80 : closeupZoom();
+    lookTargetGoal.set(0, mode === 'lizard' ? 0.50 : 0.66, mode === 'lizard' ? -0.05 : 0);
     studioKey.intensity = 30;
     studioRim.intensity = 1.9;
     keyLight.intensity = 1.35;
