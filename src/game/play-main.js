@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=27';
-import { Renderer3D } from './render3d.js?v=27';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=28';
+import { Renderer3D } from './render3d.js?v=28';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -60,32 +60,86 @@ function showEnd(win) {
   paused = true;
   save();
   $('menu').classList.add('hidden');
-  $('endTitle').textContent = win ? 'VICTORY' : 'DEFEAT';
-  if ($('endSub')) $('endSub').textContent = win ? 'the hero gate crumbles' : 'the heart falls silent';
-  $('endText').textContent = win ? 'The Hero Gate is destroyed. Your dungeon reigns!' : 'Your Dungeon Heart was destroyed.';
+  const lv = sim ? sim.level : 1;
+  const cfg = sim ? sim.levelCfg : LEVELS[0];
+  const hasNext = win && lv < LEVELS.length;
+  const nextBtn = $('nextLevelBtn');
+  const againBtn = $('againBtn');
+  const newCampBtn = $('newCampBtn');
+  if (win) {
+    if (hasNext) {
+      const nextCfg = LEVELS[lv];
+      $('endTitle').textContent = 'VICTORY';
+      if ($('endSub')) $('endSub').textContent = 'Level ' + lv + ' · ' + cfg.name + ' conquered';
+      $('endText').textContent = 'The Hero Gate crumbles! Next up: Level ' + (lv + 1) + ' — ' + nextCfg.name + '.';
+      if (nextBtn) { nextBtn.hidden = false; nextBtn.textContent = 'NEXT LEVEL · LV ' + (lv + 1); }
+      againBtn.className = 'court-secondary';
+      againBtn.textContent = 'REPLAY LEVEL';
+      if (newCampBtn) newCampBtn.hidden = true;
+    } else {
+      $('endTitle').textContent = 'CAMPAIGN VICTORY';
+      if ($('endSub')) $('endSub').textContent = 'all ' + LEVELS.length + ' realms conquered';
+      $('endText').textContent = 'Every Hero Gate has fallen. You are the undisputed Lord of Hell!';
+      if (nextBtn) nextBtn.hidden = true;
+      againBtn.className = 'court-primary court-gold';
+      againBtn.textContent = 'NEW CAMPAIGN';
+      if (newCampBtn) newCampBtn.hidden = true;
+    }
+  } else {
+    $('endTitle').textContent = 'DEFEAT';
+    if ($('endSub')) $('endSub').textContent = 'Level ' + lv + ' · the heart falls silent';
+    $('endText').textContent = 'Your Dungeon Heart fell on Level ' + lv + ' (' + cfg.name + ').';
+    if (nextBtn) nextBtn.hidden = true;
+    againBtn.className = 'court-primary';
+    againBtn.textContent = 'RETRY LEVEL';
+    if (newCampBtn) newCampBtn.hidden = lv <= 1;
+  }
   $('endScreen').classList.remove('hidden');
 }
 
 // ---------------------------------------------------------------- save
 function save() { if (!sim) return; try { localStorage.setItem(SAVE_KEY, sim.serialize()); } catch (e) {} }
 function loadSaved() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const d = JSON.parse(s); return d && d.v === 1 && !d.over ? s : null; } catch (e) { return null; } }
-function startGame(saved) {
+function startGame(saved, levelNum = 1) {
   try {
-    try { bindSim(new Sim(saved || null)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null)); }
+    try { bindSim(new Sim(saved || null, levelNum)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null, levelNum)); }
     view.reset();
     $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
     paused = false;
-    view.cam.tx = (11.5 - N / 2) * 1.6; view.cam.tz = (14.5 - N / 2) * 1.6;
+    view.cam.tx = (sim.heart.x + 0.5 - N / 2) * 1.6; view.cam.tz = (sim.heart.z - 0.5 - N / 2) * 1.6;
     view.cam.vx = 0; view.cam.vz = 0;
+    save();
+    banner('LEVEL ' + sim.level + ' · ' + sim.levelCfg.name.toUpperCase());
   } catch (err) {
     if (bootStatus) { bootStatus.style.color = '#ff7a7a'; bootStatus.textContent = 'Start error: ' + (err && err.message || err); }
     console.error(err);
   }
 }
-$('newBtn').addEventListener('click', () => startGame(null));
+$('newBtn').addEventListener('click', () => startGame(null, 1));
 $('continueBtn').addEventListener('click', () => startGame(loadSaved()));
-$('againBtn').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); });
-function refreshContinue() { const c = $('continueBtn'); if (loadSaved()) c.hidden = false; else c.hidden = true; }
+if ($('nextLevelBtn')) $('nextLevelBtn').addEventListener('click', () => {
+  const nextLv = sim ? Math.min(LEVELS.length, sim.level + 1) : 2;
+  startGame(null, nextLv);
+});
+$('againBtn').addEventListener('click', () => {
+  const targetLv = (sim && sim.over === 'win' && sim.level >= LEVELS.length) ? 1 : (sim ? sim.level : 1);
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  startGame(null, targetLv);
+});
+if ($('newCampBtn')) $('newCampBtn').addEventListener('click', () => {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  startGame(null, 1);
+});
+function refreshContinue() {
+  const c = $('continueBtn');
+  const s = loadSaved();
+  if (s) {
+    let lv = 1;
+    try { lv = Math.max(1, Math.min(LEVELS.length, Number(JSON.parse(s).level) || 1)); } catch (e) {}
+    c.textContent = 'CONTINUE · LV ' + lv;
+    c.hidden = false;
+  } else c.hidden = true;
+}
 refreshContinue();
 window.__lohReady = true;
 if (bootStatus) bootStatus.textContent = '';
@@ -139,7 +193,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=25 gothic Court menus
+// ---------------------------------------------------------------- ?v=28 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -151,9 +205,10 @@ function syncPauseWallsBtn() {
 }
 function fillPauseSummary() {
   if (!sim) return;
+  if ($('pauseSub')) $('pauseSub').textContent = 'Level ' + sim.level + ' · ' + sim.levelCfg.name;
   $('pauseGold').textContent = Math.floor(sim.gold);
   $('pauseMons').textContent = sim.monsters().length + '/' + sim.beds();
-  $('pauseWave').textContent = sim.wave >= TOTAL_WAVES ? 'Gate ' + Math.max(0, Math.round(sim.gateHp / sim.gateMax * 100)) + '%' : Math.min(TOTAL_WAVES, sim.wave + 1) + '/' + TOTAL_WAVES;
+  $('pauseWave').textContent = sim.wave >= sim.totalWaves ? 'Gate ' + Math.max(0, Math.round(sim.gateHp / sim.gateMax * 100)) + '%' : Math.min(sim.totalWaves, sim.wave + 1) + '/' + sim.totalWaves;
   $('pauseHeart').textContent = Math.max(0, Math.round(sim.heartHp / sim.heartMax * 100)) + '%';
 }
 function openPause() {
@@ -310,11 +365,12 @@ let last = performance.now(), frames = 0, fpsT = last, saveT = 0;
 function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function updateHud() {
   if (!sim) return;
+  if ($('lvChip')) $('lvChip').textContent = 'LV ' + sim.level;
   $('goldChip').textContent = '🪙 ' + Math.floor(sim.gold) + ' / ' + sim.goldCap();
   $('monChip').textContent = '👹 ' + sim.monsters().length + ' / ' + sim.beds();
   $('heartChip').textContent = '♥ ' + Math.max(0, Math.round(sim.heartHp / sim.heartMax * 100)) + '%';
-  $('waveChip').textContent = sim.wave >= TOTAL_WAVES ? '⚔ Gate ' + Math.max(0, Math.round(sim.gateHp / sim.gateMax * 100)) + '%' : '⚔ ' + (sim.wave + 1) + '/' + TOTAL_WAVES + ' · ' + fmt(sim.nextWaveAt - sim.time);
-  $('nextWave').disabled = sim.wave >= TOTAL_WAVES;
+  $('waveChip').textContent = sim.wave >= sim.totalWaves ? '⚔ Gate ' + Math.max(0, Math.round(sim.gateHp / sim.gateMax * 100)) + '%' : '⚔ ' + (sim.wave + 1) + '/' + sim.totalWaves + ' · ' + fmt(sim.nextWaveAt - sim.time);
+  $('nextWave').disabled = sim.wave >= sim.totalWaves;
   $('nibCost').textContent = sim.nibCost + 'g';
 }
 function frame(now) {
@@ -339,4 +395,4 @@ window.addEventListener('pagehide', save);
 requestAnimationFrame(frame);
 
 // debug/testing hook
-window.__loh = { get sim() { return sim; }, view, start: startGame, tap, setMode, toggleWalls, pick: (x, y) => view.pickTile(x, y), project: (x, z) => view.project(x + 0.5, 0.5, z + 0.5) };
+window.__loh = { get sim() { return sim; }, view, start: startGame, startLevel: (lv) => startGame(null, lv), tap, setMode, toggleWalls, pick: (x, y) => view.pickTile(x, y), project: (x, z) => view.project(x + 0.5, 0.5, z + 0.5) };

@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=27';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=27';
-import { glowSprite } from './hero-common.js?v=27';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=28';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=28';
+import { glowSprite } from './hero-common.js?v=28';
 
 // ---------------------------------------------------------------------------
-// Lord of Hell — HD Upgrade #2 (?v=27): Dungeon Heart & Both Portals
+// Lord of Hell — HD Upgrade #2 (?v=28): Dungeon Heart & Both Portals
 // Matches dungeon-heart-portals-hd.jpg concept art.
 // Convention: +Y up, floor top at y = 0, front faces +Z. 1 tile = 1.6 units.
 // Every factory returns { group, update(t), lights } — shadowless point lights,
@@ -807,7 +807,7 @@ export function createCreaturePortal() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. HERO GATE (?v=27 design, restored in ?v=27 after the file was truncated) —
+// 3. HERO GATE (?v=28 design, restored in ?v=28 after the file was truncated) —
 // winged ivory-and-gold arch, gold diamond inlays, gold keystone, spread ivory
 // wings with gold tips, two ivory/gold braziers, ONE radiant gold-blue light plane.
 // ---------------------------------------------------------------------------

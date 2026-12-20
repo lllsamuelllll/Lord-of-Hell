@@ -16,7 +16,186 @@ export const RANGED_INTERVAL = 2.0;
 export const HP_MULT = 1.75;
 export const FIRST_RAID = 180;
 export const RAID_GAP = 150;
-export const TOTAL_WAVES = 8;
+export const LEVELS = [
+  {
+    level: 1, name: 'First Hold', sub: 'A modest cavern to claim and defend.',
+    gold: 220, gateHp: 500, firstRaid: 180, raidGap: 150,
+    heart: { x: 11, z: 15 }, portal: { x: 11, z: 11 }, gate: { x: 12, z: 2 },
+    dugRects: [], bedrockRects: [],
+    veins: [[6, 15], [6, 16], [5, 16], [17, 15], [17, 16], [18, 15], [7, 11], [7, 10], [16, 10], [16, 11], [10, 7], [11, 7], [12, 7], [4, 5], [19, 6], [19, 19], [4, 19]],
+    waves: [
+      ['scout'],
+      ['scout', 'scout'],
+      ['scout', 'knight'],
+      ['knight', 'scout', 'scout'],
+      ['knight', 'knight', 'scout'],
+    ],
+    heroLevels: [1, 1, 1, 2, 2],
+  },
+  {
+    level: 2, name: 'Wider Cavern', sub: 'Broad chambers and an eastern Hero Gate.',
+    gold: 230, gateHp: 620, firstRaid: 170, raidGap: 145,
+    heart: { x: 8, z: 17 }, portal: { x: 8, z: 13 }, gate: { x: 17, z: 3 },
+    dugRects: [[11, 11, 15, 14], [14, 6, 17, 8]],
+    bedrockRects: [[12, 8, 13, 9]],
+    veins: [[3, 16], [3, 17], [4, 17], [13, 18], [14, 18], [15, 17], [4, 10], [5, 10], [6, 9], [16, 12], [17, 12], [18, 13], [10, 5], [11, 5], [12, 5], [19, 18], [20, 18]],
+    waves: [
+      ['scout', 'scout'],
+      ['scout', 'knight'],
+      ['knight', 'scout', 'scout'],
+      ['knight', 'knight', 'scout'],
+      ['knight', 'knight', 'scout', 'scout'],
+    ],
+    heroLevels: [1, 1, 2, 2, 2],
+  },
+  {
+    level: 3, name: 'Rock Maze', sub: 'Winding corridors — watch for the first Marshal.',
+    gold: 240, gateHp: 740, firstRaid: 165, raidGap: 140,
+    heart: { x: 5, z: 18 }, portal: { x: 5, z: 14 }, gate: { x: 18, z: 3 },
+    dugRects: [[8, 17, 16, 18], [15, 11, 16, 17], [9, 11, 15, 12], [9, 5, 10, 11], [10, 5, 17, 6]],
+    bedrockRects: [[11, 13, 13, 15], [12, 7, 15, 9], [6, 7, 7, 10]],
+    veins: [[3, 11], [3, 12], [8, 14], [9, 14], [18, 16], [19, 16], [19, 17], [18, 10], [19, 10], [5, 5], [6, 5], [13, 3], [14, 3], [12, 20], [13, 20]],
+    waves: [
+      ['scout', 'scout'],
+      ['scout', 'knight'],
+      ['knight', 'knight'],
+      ['knight', 'knight', 'scout'],
+      ['marshal', 'scout', 'scout'],
+      ['marshal', 'knight', 'scout'],
+    ],
+    heroLevels: [1, 2, 2, 2, 3, 3],
+  },
+  {
+    level: 4, name: 'Gilded Seam', sub: 'A rich gold vein seals the path to the gate.',
+    gold: 210, gateHp: 850, firstRaid: 160, raidGap: 135,
+    heart: { x: 12, z: 18 }, portal: { x: 12, z: 14 }, gate: { x: 12, z: 2 },
+    dugRects: [[7, 10, 17, 11], [9, 5, 15, 6]],
+    bedrockRects: [[1, 7, 8, 8], [16, 7, 22, 8]],
+    veins: [[9, 7], [10, 7], [11, 7], [12, 7], [13, 7], [14, 7], [15, 7], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [5, 16], [5, 17], [18, 16], [18, 17], [6, 4], [17, 4]],
+    waves: [
+      ['scout', 'knight'],
+      ['knight', 'scout', 'scout'],
+      ['knight', 'knight', 'scout'],
+      ['knight', 'knight', 'knight'],
+      ['marshal', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+    ],
+    heroLevels: [2, 2, 2, 3, 3, 3],
+  },
+  {
+    level: 5, name: 'Shattered Chasm', sub: 'An ancient bedrock wall splits the dungeon in two.',
+    gold: 250, gateHp: 960, firstRaid: 155, raidGap: 130,
+    heart: { x: 11, z: 18 }, portal: { x: 11, z: 14 }, gate: { x: 11, z: 2 },
+    dugRects: [[3, 6, 4, 16], [19, 6, 20, 16], [7, 5, 16, 6]],
+    bedrockRects: [[6, 9, 17, 10]],
+    veins: [[5, 18], [5, 19], [17, 18], [17, 19], [6, 12], [7, 12], [16, 12], [17, 12], [9, 7], [10, 7], [13, 7], [14, 7], [3, 3], [4, 3], [19, 3], [20, 3]],
+    waves: [
+      ['knight', 'scout', 'scout'],
+      ['knight', 'knight', 'scout'],
+      ['knight', 'knight', 'scout', 'scout'],
+      ['marshal', 'scout', 'scout'],
+      ['marshal', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+    ],
+    heroLevels: [2, 2, 2, 3, 3, 3, 4],
+  },
+  {
+    level: 6, name: 'Twin Flanks', sub: 'Dual approaches converge on a fortified Hero Gate.',
+    gold: 260, gateHp: 1080, firstRaid: 150, raidGap: 125,
+    heart: { x: 12, z: 18 }, portal: { x: 8, z: 15 }, gate: { x: 12, z: 3 },
+    dugRects: [[4, 5, 6, 14], [18, 5, 20, 14], [6, 5, 18, 6]],
+    bedrockRects: [[9, 8, 15, 10], [10, 11, 14, 11]],
+    veins: [[16, 16], [17, 16], [17, 17], [4, 18], [5, 18], [7, 10], [7, 11], [16, 10], [16, 11], [8, 3], [9, 3], [15, 3], [16, 3], [11, 13], [12, 13]],
+    waves: [
+      ['knight', 'knight'],
+      ['knight', 'knight', 'scout', 'scout'],
+      ['marshal', 'knight', 'scout'],
+      ['knight', 'knight', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'knight'],
+    ],
+    heroLevels: [2, 2, 3, 3, 3, 4, 4],
+  },
+  {
+    level: 7, name: 'Vault of Greed', sub: 'A glittering central chamber lures both greed and steel.',
+    gold: 260, gateHp: 1200, firstRaid: 145, raidGap: 120,
+    heart: { x: 18, z: 17 }, portal: { x: 18, z: 13 }, gate: { x: 4, z: 4 },
+    dugRects: [[9, 9, 14, 14], [6, 5, 9, 9]],
+    bedrockRects: [[14, 5, 16, 8], [7, 15, 10, 17]],
+    veins: [[10, 10], [11, 10], [12, 10], [13, 10], [10, 13], [11, 13], [12, 13], [13, 13], [15, 18], [15, 19], [20, 10], [20, 11], [4, 12], [5, 12], [10, 4], [11, 4]],
+    waves: [
+      ['knight', 'knight', 'scout'],
+      ['knight', 'knight', 'knight'],
+      ['marshal', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'scout', 'scout'],
+      ['marshal', 'marshal', 'knight', 'knight'],
+    ],
+    heroLevels: [2, 3, 3, 3, 4, 4, 4],
+  },
+  {
+    level: 8, name: 'Obsidian Gauntlet', sub: 'Narrow bedrock bridges force every battle into choke points.',
+    gold: 280, gateHp: 1350, firstRaid: 140, raidGap: 115,
+    heart: { x: 12, z: 19 }, portal: { x: 12, z: 15 }, gate: { x: 12, z: 2 },
+    dugRects: [[11, 4, 13, 13], [5, 9, 19, 10]],
+    bedrockRects: [[1, 11, 9, 12], [15, 11, 22, 12], [1, 6, 9, 7], [15, 6, 22, 7]],
+    veins: [[6, 17], [7, 17], [7, 18], [17, 17], [18, 17], [17, 18], [3, 9], [4, 9], [20, 9], [21, 9], [6, 3], [7, 3], [17, 3], [18, 3]],
+    waves: [
+      ['knight', 'knight', 'knight'],
+      ['marshal', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'knight'],
+      ['marshal', 'marshal', 'knight', 'scout'],
+      ['marshal', 'marshal', 'knight', 'knight'],
+      ['marshal', 'marshal', 'marshal', 'knight'],
+    ],
+    heroLevels: [3, 3, 3, 4, 4, 4, 4, 5],
+  },
+  {
+    level: 9, name: 'Citadel Approach', sub: 'Bastion walls shield an elite hero garrison.',
+    gold: 300, gateHp: 1500, firstRaid: 135, raidGap: 110,
+    heart: { x: 4, z: 19 }, portal: { x: 4, z: 15 }, gate: { x: 19, z: 3 },
+    dugRects: [[8, 14, 15, 16], [13, 7, 16, 14], [14, 5, 19, 7]],
+    bedrockRects: [[10, 9, 12, 12], [17, 9, 20, 12], [6, 6, 9, 8]],
+    veins: [[8, 19], [9, 19], [9, 20], [3, 10], [4, 10], [5, 10], [18, 15], [19, 15], [19, 16], [11, 5], [12, 5], [13, 5], [17, 19], [18, 19]],
+    waves: [
+      ['knight', 'knight', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'knight'],
+      ['marshal', 'marshal', 'knight', 'knight'],
+      ['marshal', 'marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'marshal', 'knight'],
+      ['marshal', 'marshal', 'marshal', 'knight', 'knight'],
+    ],
+    heroLevels: [3, 3, 4, 4, 4, 5, 5, 5],
+  },
+  {
+    level: 10, name: "Lord's Reckoning", sub: 'The final Hero Citadel — smash the gate to rule all.',
+    gold: 350, gateHp: 1700, firstRaid: 130, raidGap: 105,
+    heart: { x: 12, z: 19 }, portal: { x: 12, z: 15 }, gate: { x: 12, z: 2 },
+    dugRects: [[4, 11, 20, 12], [5, 5, 7, 11], [17, 5, 19, 11], [8, 5, 16, 6]],
+    bedrockRects: [[9, 8, 15, 9], [1, 8, 3, 9], [21, 8, 22, 9]],
+    veins: [[5, 17], [6, 17], [6, 18], [18, 17], [19, 17], [18, 18], [3, 13], [4, 13], [20, 13], [21, 13], [9, 6], [15, 6], [4, 3], [5, 3], [19, 3], [20, 3]],
+    waves: [
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'knight'],
+      ['marshal', 'marshal', 'knight', 'knight'],
+      ['marshal', 'marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'marshal', 'knight'],
+      ['marshal', 'marshal', 'marshal', 'knight', 'knight'],
+      ['marshal', 'marshal', 'marshal', 'knight', 'knight', 'scout'],
+      ['marshal', 'marshal', 'marshal', 'marshal', 'knight', 'knight'],
+    ],
+    heroLevels: [3, 4, 4, 4, 5, 5, 5, 5, 5],
+  },
+];
+export const TOTAL_WAVES = LEVELS[0].waves.length;
 
 export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35 };
 export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault' };
@@ -42,21 +221,27 @@ const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function mulberry(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export class Sim {
-  constructor(saved) {
+  constructor(saved, levelNum = 1) {
     this.listeners = [];
-    if (saved) this.load(saved); else this.newGame();
+    if (saved) this.load(saved); else this.newGame(levelNum);
   }
+  get totalWaves() { return this.levelCfg ? this.levelCfg.waves.length : TOTAL_WAVES; }
   on(fn) { this.listeners.push(fn); }
   emit(type, data = {}) { for (const f of this.listeners) f(type, data); }
   pop(x, z, text, color = '#ffe08a', y = 1.2) { this.emit('pop', { x, z, text, color, y }); }
 
-  newGame() {
+  newGame(levelNum = 1) {
+    const lv = Math.max(1, Math.min(LEVELS.length, Math.floor(Number(levelNum) || 1)));
+    const cfg = LEVELS[lv - 1];
+    this.level = lv;
+    this.levelCfg = cfg;
     this.time = 0;
-    this.gold = 200;
+    this.gold = cfg.gold;
     this.heartMax = this.heartHp = Math.round(1200 * HP_MULT);
-    this.gateMax = this.gateHp = Math.round(500 * HP_MULT);
+    this.gateMax = this.gateHp = Math.round(cfg.gateHp * HP_MULT);
     this.wave = 0;
-    this.nextWaveAt = FIRST_RAID;
+    this.nextWaveAt = cfg.firstRaid;
+    this.warned = false;
     this.over = null;
     this.tiles = new Uint8Array(N * N).fill(ROCK);
     this.mark = new Uint8Array(N * N);
@@ -71,27 +256,42 @@ export class Sim {
     this.nibCost = 150;
     this.portalTimer = 12;
     this.recruitCount = 0;
-    this.rng = mulberry(20261220);
+    this.rng = mulberry(20261220 + (lv - 1) * 7919);
 
-    const set = (x, z, t) => { this.tiles[idx(x, z)] = t; };
+    const set = (x, z, t) => { if (inb(x, z)) this.tiles[idx(x, z)] = t; };
     for (let i = 0; i < N; i++) { set(i, 0, BEDROCK); set(i, N - 1, BEDROCK); set(0, i, BEDROCK); set(N - 1, i, BEDROCK); }
-    this.heart = { x: 11, z: 15 };
-    for (let z = 13; z <= 17; z++) for (let x = 9; x <= 13; x++) set(x, z, OWN);
-    set(11, 15, HEART);
-    for (let z = 10; z <= 12; z++) for (let x = 10; x <= 12; x++) set(x, z, OWN);
-    set(11, 11, PORTAL);
-    this.portal = { x: 11, z: 11 };
-    this.gate = { x: 12, z: 2 };
-    for (let z = 1; z <= 3; z++) for (let x = 11; x <= 13; x++) set(x, z, DUG);
-    set(12, 2, GATE);
-    const veins = [[6, 15], [6, 16], [5, 16], [17, 15], [17, 16], [18, 15], [7, 11], [7, 10], [16, 10], [16, 11], [10, 7], [11, 7], [12, 7], [4, 5], [19, 6], [19, 19], [4, 19]];
-    for (const [x, z] of veins) if (this.tiles[idx(x, z)] === ROCK) set(x, z, GOLD);
+    for (const [x1, z1, x2, z2] of (cfg.bedrockRects || [])) {
+      for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, BEDROCK);
+    }
+    for (const [x1, z1, x2, z2] of (cfg.dugRects || [])) {
+      for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, DUG);
+    }
+    this.heart = { x: cfg.heart.x, z: cfg.heart.z };
+    for (let z = this.heart.z - 2; z <= this.heart.z + 2; z++) for (let x = this.heart.x - 2; x <= this.heart.x + 2; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, OWN);
+    set(this.heart.x, this.heart.z, HEART);
+
+    this.portal = { x: cfg.portal.x, z: cfg.portal.z };
+    for (let z = this.portal.z - 1; z <= this.portal.z + 1; z++) for (let x = this.portal.x - 1; x <= this.portal.x + 1; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, OWN);
+    set(this.portal.x, this.portal.z, PORTAL);
+
+    // Connect portal chamber to heart chamber with claimed floor if not touching
+    const cx0 = Math.min(this.heart.x, this.portal.x), cx1 = Math.max(this.heart.x, this.portal.x);
+    const cz0 = Math.min(this.heart.z, this.portal.z), cz1 = Math.max(this.heart.z, this.portal.z);
+    for (let x = cx0; x <= cx1; x++) if (this.tiles[idx(x, this.portal.z)] === ROCK || this.tiles[idx(x, this.portal.z)] === DUG) set(x, this.portal.z, OWN);
+    for (let z = cz0; z <= cz1; z++) if (this.tiles[idx(this.heart.x, z)] === ROCK || this.tiles[idx(this.heart.x, z)] === DUG) set(this.heart.x, z, OWN);
+
+    this.gate = { x: cfg.gate.x, z: cfg.gate.z };
+    for (let z = this.gate.z - 1; z <= this.gate.z + 1; z++) for (let x = this.gate.x - 1; x <= this.gate.x + 1; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, DUG);
+    set(this.gate.x, this.gate.z, GATE);
+
+    for (const [x, z] of cfg.veins) if (inb(x, z) && this.tiles[idx(x, z)] === ROCK) set(x, z, GOLD);
     this.goldValue = new Float32Array(N * N);
     for (let i = 0; i < N * N; i++) if (this.tiles[i] === GOLD) this.goldValue[i] = 90 + Math.floor(this.rng() * 60);
 
-    for (let k = 0; k < 4; k++) this.spawn('nib', 10 + (k % 2) * 2, 14 + Math.floor(k / 2) * 2, 'ally');
-    this.spawn('goblin', 10, 16, 'ally');
-    this.spawn('skeleton', 12, 16, 'ally');
+    const hx = this.heart.x, hz = this.heart.z;
+    for (let k = 0; k < 4; k++) this.spawn('nib', hx - 1 + (k % 2) * 2, hz - 1 + Math.floor(k / 2) * 2, 'ally');
+    this.spawn('goblin', hx - 1, hz + 1, 'ally');
+    this.spawn('skeleton', hx + 1, hz + 1, 'ally');
     this.version = 1;
     this.assignBeds();
   }
@@ -327,7 +527,7 @@ export class Sim {
     return true;
   }
   launchWave() {
-    if (this.over || this.wave >= TOTAL_WAVES) return;
+    if (this.over || this.wave >= this.totalWaves) return;
     this.nextWaveAt = this.time;
   }
 
@@ -366,16 +566,18 @@ export class Sim {
   }
 
   updateWaves() {
-    if (this.wave >= TOTAL_WAVES) return;
+    const cfg = this.levelCfg;
+    if (this.wave >= cfg.waves.length) return;
     if (this.time >= this.nextWaveAt) {
       this.wave++;
-      const comp = [
-        ['scout'], ['scout', 'scout'], ['scout', 'knight'], ['knight', 'scout', 'scout'],
-        ['knight', 'knight', 'scout'], ['knight', 'knight', 'scout', 'scout'], ['marshal', 'knight', 'scout'], ['marshal', 'knight', 'knight', 'scout', 'scout'],
-      ][this.wave - 1];
-      this.heroLevel = [1, 1, 2, 2, 2, 3, 3, 4][this.wave - 1];
-      comp.forEach((k, i) => this.spawn(k, this.gate.x + (i % 3) - 1, this.gate.z + Math.floor(i / 3), 'hero'));
-      this.nextWaveAt = this.time + RAID_GAP;
+      const comp = cfg.waves[this.wave - 1];
+      this.heroLevel = cfg.heroLevels[this.wave - 1] || 1;
+      comp.forEach((k, i) => {
+        const sx = Math.max(1, Math.min(N - 2, this.gate.x + (i % 3) - 1));
+        const sz = Math.max(1, Math.min(N - 2, this.gate.z + 1 + Math.floor(i / 3)));
+        this.spawn(k, sx, this.walkable(sx, sz) ? sz : this.gate.z + 1, 'hero');
+      });
+      this.nextWaveAt = this.time + cfg.raidGap;
       this.emit('wave', { wave: this.wave, count: comp.length });
     } else if (!this.warned && this.nextWaveAt - this.time < 20) {
       this.warned = true; this.emit('msg', { text: 'Heroes gather at the gate — wave ' + (this.wave + 1) + ' in 20s!' });
@@ -850,7 +1052,7 @@ export class Sim {
   serialize() {
     const r3 = (a) => Array.from(a).map((v) => +(+v).toFixed(3));
     return JSON.stringify({
-      v: 1, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, wave: this.wave, nextWaveAt: this.nextWaveAt,
+      v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, wave: this.wave, nextWaveAt: this.nextWaveAt,
       tiles: Array.from(this.tiles), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
       work: r3(this.work), goldPile: Array.from(this.goldPile), goldValue: Array.from(this.goldValue), bedOwner: Array.from(this.bedOwner),
       nibCost: this.nibCost, portalTimer: this.portalTimer, nextId: this.nextId, over: this.over, recruitCount: this.recruitCount,
@@ -859,7 +1061,7 @@ export class Sim {
   }
   load(s) {
     const d = typeof s === 'string' ? JSON.parse(s) : s;
-    this.newGame();
+    this.newGame(d.level || 1);
     for (const k of ['time', 'gold', 'heartHp', 'gateHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over']) if (d[k] !== undefined) this[k] = d[k];
     this.recruitCount = d.recruitCount || 0;
     this.tiles = Uint8Array.from(d.tiles); this.mark = Uint8Array.from(d.mark); this.claimMark = Uint8Array.from(d.claimMark || new Array(N * N).fill(0));

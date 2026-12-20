@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=27 Infernal Citadel).
+// Lord of Hell — playable 3D renderer (?v=28 Infernal Citadel).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=27';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=27';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=27';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=27';
-import { createBuildScaffold } from '../models/rooms.js?v=27';
-import { glowSprite } from '../models/hero-common.js?v=27';
-import { createModel as createNib } from '../models/nib.js?v=27';
-import { createModel as createGoblin } from '../models/goblin.js?v=27';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=27';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=27';
-import { createModel as createWisp } from '../models/wisp.js?v=27';
-import { createModel as createWarlock } from '../models/warlock.js?v=27';
-import { createModel as createGnasher } from '../models/gnasher.js?v=27';
-import { createModel as createScout } from '../models/scout.js?v=27';
-import { createModel as createKnight } from '../models/knight.js?v=27';
-import { createModel as createMarshal } from '../models/marshal.js?v=27';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=27';
+import { buildEnvironment } from '../environment.js?v=28';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=28';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=28';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=28';
+import { createBuildScaffold } from '../models/rooms.js?v=28';
+import { glowSprite } from '../models/hero-common.js?v=28';
+import { createModel as createNib } from '../models/nib.js?v=28';
+import { createModel as createGoblin } from '../models/goblin.js?v=28';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=28';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=28';
+import { createModel as createWisp } from '../models/wisp.js?v=28';
+import { createModel as createWarlock } from '../models/warlock.js?v=28';
+import { createModel as createGnasher } from '../models/gnasher.js?v=28';
+import { createModel as createScout } from '../models/scout.js?v=28';
+import { createModel as createKnight } from '../models/knight.js?v=28';
+import { createModel as createMarshal } from '../models/marshal.js?v=28';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=28';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -100,7 +100,7 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR (?v=27 Option A — Infernal Citadel) — one beveled obsidian-slate flagstone per tile,
+  // 1. CLAIMED FLOOR (?v=28 Option A — Infernal Citadel) — one beveled obsidian-slate flagstone per tile,
   //    hairline cracks, recessed border groove and subtle antique-bronze corner filigree (+ roughness map so bronze glints).
   const [cf, cb] = pair(); const cr = mkCanvas(S);
   {
@@ -173,7 +173,7 @@ function buildTextures() {
     }
   }
 
-  // 2. UNCLAIMED DUG FLOOR (?v=27) — compacted dark volcanic earth, shale gravel and scattered stone shards
+  // 2. UNCLAIMED DUG FLOOR (?v=28) — compacted dark volcanic earth, shale gravel and scattered stone shards
   const [df, db] = pair();
   {
     const g = df.getContext('2d'), b = db.getContext('2d');
@@ -206,7 +206,7 @@ function buildTextures() {
     grain(g, b, 4043, 9000, 0.2);
   }
 
-  // 3. UNCLAIMED VOLCANIC SHALE ROCK (?v=27) — layered dark shale strata ledges, deep ember undertones
+  // 3. UNCLAIMED VOLCANIC SHALE ROCK (?v=28) — layered dark shale strata ledges, deep ember undertones
   const shaleLayers = (g, b, e, seed) => {
     g.fillStyle = '#16141a'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#5a5a5a'; b.fillRect(0, 0, S, S);
@@ -258,7 +258,7 @@ function buildTextures() {
     grain(g, b, 5051, 7000, 0.18);
   }
 
-  // 4. CLAIMED GOTHIC WALL (?v=27) — dark ashlar masonry with a carved pointed-arch relief, plinth & cornice
+  // 4. CLAIMED GOTHIC WALL (?v=28) — dark ashlar masonry with a carved pointed-arch relief, plinth & cornice
   const [bf, bb] = pair();
   {
     const g = bf.getContext('2d'), b = bb.getContext('2d');
@@ -309,7 +309,7 @@ function buildTextures() {
     grain(g, b, 6071, 6000, 0.15);
   }
 
-  // 5. GOLD VEIN WALL (?v=27 Option A) — layered dark shale laced with burnished-gold ore seams & nuggets
+  // 5. GOLD VEIN WALL (?v=28 Option A) — layered dark shale laced with burnished-gold ore seams & nuggets
   const [gf, gb] = pair(); const ge = mkCanvas(S);
   {
     const g = gf.getContext('2d'), b = gb.getContext('2d'), e = ge.getContext('2d');
@@ -353,7 +353,7 @@ function buildTextures() {
     }
   }
 
-  // 6. DEN / LAIR (?v=25) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
+  // 6. DEN / LAIR (?v=28) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
   const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
@@ -365,7 +365,7 @@ function buildTextures() {
     b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 7. HATCHERY (?v=25) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
+  // 7. HATCHERY (?v=28) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
   const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
@@ -392,7 +392,7 @@ function buildTextures() {
     grain(g, b, 909, 6000, 0.18);
   }
 
-  // 8. TRAINING ROOM (?v=25) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
+  // 8. TRAINING ROOM (?v=28) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
   const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
@@ -412,7 +412,7 @@ function buildTextures() {
     grain(g, b, 616, 6500, 0.14);
   }
 
-  // 9. VAULT / TREASURY (?v=25) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
+  // 9. VAULT / TREASURY (?v=28) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
   const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
@@ -629,6 +629,7 @@ export class Renderer3D {
     this.fx = [];
     for (const rp of this.ripples) { this.fxGroup.remove(rp.o); disposeObject3D(rp.o); }
     this.ripples = [];
+    if (this.tags) { for (const [, el] of this.tags) el.remove(); this.tags.clear(); }
     this.terrainVersion = -1;
   }
 
@@ -917,7 +918,7 @@ export class Renderer3D {
     if (buckets.goldrock.length) {
       // Faceted gleaming metallic gold ore clusters nestled into basalt crevices on top AND sides
       const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.14, emissive: 0x8a6410, emissiveIntensity: 0.8 });
-      const goldCols = [0xf0c24a, 0xffd65a, 0xe2b03e, 0xffe27a]; // ?v=27 burnished gold
+      const goldCols = [0xf0c24a, 0xffd65a, 0xe2b03e, 0xffe27a]; // ?v=28 burnished gold
       const PER = 17; // 3 top clusters x 3 nuggets + 4 sides x 2 nuggets
       const nug = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), gm, buckets.goldrock.length * PER);
       nug.castShadow = true;
@@ -1006,7 +1007,7 @@ export class Renderer3D {
     addRoomFloor(buckets.vault, this.tex.vault, 0.32, 0.45);
 
 
-    // --- ?v=25 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
+    // --- ?v=28 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
     {
       const isSame = (x, z, type) => {
         if (x < 0 || z < 0 || x >= N || z >= N) return false;
@@ -1328,7 +1329,7 @@ export class Renderer3D {
     cuff.position.set(0, 0.065, -0.23);
     cuff.castShadow = true;
     blanket.add(cuff);
-    // ?v=25 soft rounded quilt mound (hidden when the bed is empty, swells gently over a sleeper)
+    // ?v=28 soft rounded quilt mound (hidden when the bed is empty, swells gently over a sleeper)
     const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 8), blanketMat);
     mound.scale.set(0.70, 0.001, 0.78);
     mound.position.set(0, 0.10, 0.19);
@@ -1458,7 +1459,7 @@ export class Renderer3D {
   makeTorch(dx = 0, dz = 0) {
     const t = new THREE.Group();
     const iron = sculptMat(0x2a2c34, { metalness: 0.75, roughness: 0.45 });
-    // ?v=27 Option A wrought-iron gothic sconce: pointed back plate, bronze boss, angled arm
+    // ?v=28 Option A wrought-iron gothic sconce: pointed back plate, bronze boss, angled arm
     const bronze = sculptMat(0x8a6430, { metalness: 0.8, roughness: 0.4 });
     const plate = bevelBox(dx !== 0 ? 0.04 : 0.22, 0.36, dx !== 0 ? 0.22 : 0.04, iron, 0.012);
     plate.position.set(dx * 0.1, -0.02, dz * 0.1); t.add(plate);
@@ -1556,7 +1557,7 @@ export class Renderer3D {
   }
 
 
-  // ?v=25 Den sleep helpers -------------------------------------------------
+  // ?v=28 Den sleep helpers -------------------------------------------------
   _heldItems(v) {
     // Handheld weapons / shields / staffs / books are the Group nodes 3 levels below each arm pivot
     // (arm pivot -> forearm -> hand -> held item). Hidden while sleeping, restored on waking.
@@ -1708,7 +1709,7 @@ export class Renderer3D {
       v.root.visible = !u.held || u.id === heldId;
 
       if (sleeping) {
-        // ?v=25 Den rest: face-up humanoids anchored by the head on the pillow, flat curled lizard, hovering wisp.
+        // ?v=28 Den rest: face-up humanoids anchored by the head on the pillow, flat curled lizard, hovering wisp.
         const bedTile = u.bed >= 0 ? u.bed : (Math.floor(u.z) * N + Math.floor(u.x));
         const bx = (bedTile % N) + 0.5, bz = Math.floor(bedTile / N) + 0.5;
         sleepingBeds.set(bedTile, u.id);
@@ -1754,7 +1755,7 @@ export class Renderer3D {
       const bl = bed.userData.blanket;
       if (bl) {
         const breath = k > 0.5 ? Math.sin(t * 1.8 + (occupantId || 0)) * 0.08 * k : 0;
-        // ?v=25: low, rounded quilt mound instead of the 2.55x flat-topped brick
+        // ?v=28: low, rounded quilt mound instead of the 2.55x flat-topped brick
         bl.position.y = 0.34 + k * 0.01;
         bl.scale.set(1 + k * 0.03, 1 + k * 0.18, 1 + k * 0.02);
         const md = bed.userData.mound;

@@ -23,7 +23,12 @@
     .hud-top { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 4; pointer-events: none; align-items: flex-start; }
     .chip { pointer-events: auto; background: rgba(28,16,26,.88); border: 1px solid #8a6434; border-radius: 9px; padding: 4px 7px; font-size: 12px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.4); white-space: nowrap; }
     .chip small { font-weight: 600; color: #c7b6a4; }
-    .gold { color: #ffd24a; } .heart { color: #ff6a7a; } .wave { color: #bcd2ff; }
+    .gold { color: #ffd24a; } .heart { color: #ff6a7a; } .wave { color: #bcd2ff; } .lv-chip { color: #f6d58b; border-color: #c29349; background: rgba(46,24,18,.92); }
+    .court-screen button.court-gold {
+      background: linear-gradient(180deg,#c58b32,#7a4a12) padding-box,linear-gradient(145deg,#fff0b8,#c98f3b 50%,#f8d780) border-box !important;
+      color: #fff9e6 !important;
+      box-shadow: inset 0 0 0 1px #422408, inset 0 2px 0 rgba(255,240,190,.35), 0 4px 0 #100910, 0 8px 18px rgba(0,0,0,.45) !important;
+    }
     button { touch-action: manipulation; background: linear-gradient(180deg, #4b1d28, #2d111a); color: #f6e7cb; border: 1px solid #b88a44; border-radius: 9px;
       padding: 8px 8px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-family: inherit; }
     button.active { background: linear-gradient(180deg, #b87324, #7e4613); border-color: #ffe094; color: #fff8e6; }
@@ -53,7 +58,7 @@
     .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
     .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
 
-    /* ===== ?v=25 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
+    /* ===== ?v=28 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
     :root {
       --court-gold: #c59950; --court-gold-light: #ffe0a0; --court-gold-dark: #674323;
       --court-ivory: #f5e6c8; --court-plum: #21121f; --court-burgundy: #651c34;
@@ -203,6 +208,7 @@
     <div class="chip gold" id="goldChip">🪙 0 / 300</div>
     <div class="chip" id="monChip">👹 0 / 0</div>
     <div class="chip heart" id="heartChip">♥ 100%</div>
+    <div class="chip lv-chip" id="lvChip">LV 1</div>
     <div class="chip wave" id="waveChip">⚔ 3:00</div>
     <div class="tools">
       <button class="mini" id="wallsBtn" title="Lower Walls / Top-Down">🧱</button><button class="mini" id="rotL">⟲</button><button class="mini" id="rotR">⟳</button>
@@ -256,7 +262,9 @@
         <p class="sub" id="endSub">the hero gate crumbles</p>
       </div>
       <p id="endText"></p>
+      <button type="button" id="nextLevelBtn" class="court-primary court-gold" hidden>NEXT LEVEL</button>
       <button type="button" id="againBtn" class="court-primary">NEW GAME</button>
+      <button type="button" id="newCampBtn" class="court-secondary" hidden>NEW GAME</button>
       <button type="button" id="endTitleBtn" class="court-secondary">MAIN MENU</button>
     </div>
   </div>
@@ -265,7 +273,7 @@
       <div class="court-panel-heading">
         <svg class="court-crest" viewBox="0 0 48 32" aria-hidden="true"><path d="M4 7 14 14 24 2 34 14 44 7 39 26H9Z"/><path d="M10 30H38"/></svg>
         <h1 id="pauseTitle">PAUSED</h1>
-        <p class="sub">the heart waits</p>
+        <p class="sub" id="pauseSub">Level 1 · First Hold</p>
       </div>
       <div class="court-summary" aria-label="Dungeon summary">
         <div><small>GOLD</small><b id="pauseGold">0</b></div>
@@ -305,6 +313,6 @@
       });
     })();
   </script>
-  <script type="module" src="./src/game/play-main.js?v=27"></script>
+  <script type="module" src="./src/game/play-main.js?v=28"></script>
 </body>
 </html>
