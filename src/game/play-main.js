@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=22';
-import { Renderer3D } from './render3d.js?v=22';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=23';
+import { Renderer3D } from './render3d.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -56,7 +56,9 @@ function bindSim(s) {
 function showEnd(win) {
   paused = true;
   save();
-  $('endTitle').textContent = win ? 'VICTORY! 🔥' : 'DEFEAT';
+  $('menu').classList.add('hidden');
+  $('endTitle').textContent = win ? 'VICTORY' : 'DEFEAT';
+  if ($('endSub')) $('endSub').textContent = win ? 'the hero gate crumbles' : 'the heart falls silent';
   $('endText').textContent = win ? 'The Hero Gate is destroyed. Your dungeon reigns!' : 'Your Dungeon Heart was destroyed.';
   $('endScreen').classList.remove('hidden');
 }
@@ -80,7 +82,8 @@ function startGame(saved) {
 $('newBtn').addEventListener('click', () => startGame(null));
 $('continueBtn').addEventListener('click', () => startGame(loadSaved()));
 $('againBtn').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); });
-if (loadSaved()) $('continueBtn').style.display = '';
+function refreshContinue() { const c = $('continueBtn'); if (loadSaved()) c.hidden = false; else c.hidden = true; }
+refreshContinue();
 window.__lohReady = true;
 if (bootStatus) bootStatus.textContent = '';
 if (window.__lohAutoStart === 'new') startGame(null);
@@ -123,7 +126,7 @@ function syncWallsBtn() {
 }
 function toggleWalls() {
   const lowered = view.toggleWalls();
-  syncWallsBtn();
+  syncWallsBtn(); syncPauseWallsBtn();
   msg(lowered ? 'Lowered walls · Top-down view' : 'Full walls · Isometric view');
   return lowered;
 }
@@ -133,11 +136,58 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-$('menuBtn').onclick = () => { if (!sim) return; paused = true; save(); $('menu').classList.remove('hidden'); };
-$('resumeBtn').onclick = () => { $('menu').classList.add('hidden'); if (!sim.over) paused = false; };
-$('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted ? '🔇 Muted' : '🔊 Sound on'; };
-$('saveBtn').onclick = () => { save(); msg('Game saved'); };
-$('menuNewBtn').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); };
+// ---------------------------------------------------------------- ?v=23 gothic Court menus
+function syncSoundBtns() {
+  const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
+  if ($('muteBtn')) $('muteBtn').textContent = label;
+  if ($('titleSoundBtn')) $('titleSoundBtn').textContent = label;
+}
+function syncPauseWallsBtn() {
+  const b = $('pauseWallsBtn');
+  if (b) b.textContent = view.wallsLowered ? 'FULL WALLS' : 'LOWERED WALLS';
+}
+function fillPauseSummary() {
+  if (!sim) return;
+  $('pauseGold').textContent = Math.floor(sim.gold);
+  $('pauseMons').textContent = sim.monsters().length + '/' + sim.beds();
+  $('pauseWave').textContent = sim.wave >= TOTAL_WAVES ? 'Gate ' + Math.max(0, Math.round(sim.gateHp / sim.gateMax * 100)) + '%' : Math.min(TOTAL_WAVES, sim.wave + 1) + '/' + TOTAL_WAVES;
+  $('pauseHeart').textContent = Math.max(0, Math.round(sim.heartHp / sim.heartMax * 100)) + '%';
+}
+function openPause() {
+  if (!sim || sim.over) return;
+  paused = true; save();
+  fillPauseSummary(); syncSoundBtns(); syncPauseWallsBtn(); resetNewConfirm();
+  $('menu').classList.remove('hidden');
+}
+function goTitle() {
+  save();
+  paused = true;
+  $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
+  refreshContinue();
+  $('title').classList.remove('hidden');
+}
+let newConfirmTimer = 0, newConfirmArmed = false;
+function resetNewConfirm() { newConfirmArmed = false; clearTimeout(newConfirmTimer); if ($('menuNewBtn')) $('menuNewBtn').textContent = 'NEW GAME'; }
+function toggleMute() { muted = !muted; syncSoundBtns(); }
+
+$('menuBtn').onclick = openPause;
+$('resumeBtn').onclick = () => { $('menu').classList.add('hidden'); if (sim && !sim.over) paused = false; };
+$('muteBtn').onclick = toggleMute;
+if ($('titleSoundBtn')) $('titleSoundBtn').onclick = toggleMute;
+if ($('pauseWallsBtn')) $('pauseWallsBtn').onclick = () => { toggleWalls(); syncPauseWallsBtn(); };
+$('saveBtn').onclick = () => { save(); $('saveBtn').textContent = 'SAVED ✓'; msg('Game saved'); setTimeout(() => { $('saveBtn').textContent = 'SAVE NOW'; }, 1600); };
+if ($('menuTitleBtn')) $('menuTitleBtn').onclick = goTitle;
+if ($('endTitleBtn')) $('endTitleBtn').onclick = goTitle;
+$('menuNewBtn').onclick = () => {
+  if (!newConfirmArmed) {
+    newConfirmArmed = true; $('menuNewBtn').textContent = 'TAP AGAIN TO START OVER';
+    clearTimeout(newConfirmTimer); newConfirmTimer = setTimeout(resetNewConfirm, 3000);
+    return;
+  }
+  resetNewConfirm();
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  startGame(null);
+};
 
 // ---------------------------------------------------------------- snappy pointer / touch input
 const pointers = new Map();
