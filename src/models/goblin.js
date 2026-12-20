@@ -509,34 +509,54 @@ export function createModel(tier = 1) {
         rightArm.rotation.z = -out;
         head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        // ?v=17: the SWORD arm is leftArm (+X, pointy serrated blade). The wide cleaver in
-        // rightArm reads as a shield, so it stays braced. On this rig negative rotation.x
-        // raises the arm forward/overhead; positive swings it behind the back.
-        const cyc = (t * 1.7) % 1;
+        // ?v=19: unmistakable snappy OVERHEAD-DOWN sword chop with leftArm (+X, pointy serrated sword).
+        // rightArm (wide cleaver) stays completely calm & braced low at his side.
+        const cyc = ((t * 1.7) % 1 + 1) % 1;
         const ease = (k) => k * k * (3 - 2 * k);
-        let swing, lean;
-        if (cyc < 0.35) { const k = ease(cyc / 0.35); swing = -0.22 - k * 2.13; lean = -k * 0.08; }            // wind-up overhead in front (-2.35)
-        else if (cyc < 0.55) { const k = (cyc - 0.35) / 0.20; const e = 1 - (1 - k) * (1 - k); swing = -2.35 + e * 1.90; lean = -0.08 + k * 0.30; } // slash forward/down to -0.45
-        else if (cyc < 0.64) { swing = -0.45; lean = 0.22; }                                                    // impact hold
-        else { const k = ease((cyc - 0.64) / 0.36); swing = -0.45 + k * 0.23; lean = 0.22 - k * 0.22; }        // recover to ready
+        let swing, lean, twist;
+        if (cyc < 0.18) {
+          // Fast snappy raise overhead
+          const k = ease(cyc / 0.18);
+          swing = -0.30 - k * 2.15; // -> -2.45 overhead
+          lean = -k * 0.10;
+          twist = -k * 0.14;
+        } else if (cyc < 0.38) {
+          // Powerful downward-forward overhead chop
+          const k = (cyc - 0.18) / 0.20;
+          const e = 1 - Math.pow(1 - k, 3);
+          swing = -2.45 + e * 2.15; // -> -0.30 forward/down impact
+          lean = -0.10 + e * 0.38;  // -> +0.28 forward lunge
+          twist = -0.14 + e * 0.32; // -> +0.18 follow-through
+        } else if (cyc < 0.52) {
+          // Crisp impact hold
+          swing = -0.30;
+          lean = 0.28;
+          twist = 0.18;
+        } else {
+          // Smooth recovery to ready stance
+          const k = ease((cyc - 0.52) / 0.48);
+          swing = -0.30 + k * 0.08;
+          lean = 0.28 * (1 - k);
+          twist = 0.18 * (1 - k);
+        }
         let g;
-        if (cyc < 0.18) g = ease(cyc / 0.18);
-        else if (cyc < 0.86) g = 1;
-        else g = 1 - ease((cyc - 0.86) / 0.14);
+        if (cyc < 0.10) g = ease(cyc / 0.10);
+        else if (cyc < 0.85) g = 1;
+        else g = 1 - ease((cyc - 0.85) / 0.15);
         if (swordW) {
-          swordW.rotation.y = g * -1.35;    // turn the serrated blade into the vertical slash plane, pointing forward
+          swordW.rotation.y = g * -1.35;    // turn serrated blade into vertical forward slash plane
           swordW.rotation.z = 0.32 - g * 0.67;
         }
         if (cleaverW) { cleaverW.rotation.y = 0; cleaverW.rotation.z = 0.32; }
-        body.rotation.set(lean, -(swing + 0.22) * 0.05, 0);
+        body.rotation.set(lean, twist, 0);
         body.position.y = 0;
         leftArm.rotation.x = swing;
-        leftArm.rotation.z = out - g * 0.32;      // bring the sword arm into a vertical slash plane
-        rightArm.rotation.x = -0.35 + lean * 0.15; // wide cleaver braced at his side, no swing
-        rightArm.rotation.z = -out;
-        head.rotation.set(0.1 + lean * 0.3, 0, 0);
-        leftLeg.rotation.x = -0.1;
-        rightLeg.rotation.x = 0.1;
+        leftArm.rotation.z = out - g * 0.34;      // vertical chop plane
+        rightArm.rotation.x = -0.12;              // wide cleaver held calm & low at his side
+        rightArm.rotation.z = -out - 0.08;
+        head.rotation.set(0.08 + lean * 0.25, -twist * 0.4, 0);
+        leftLeg.rotation.x = -0.12 - lean * 0.25;
+        rightLeg.rotation.x = 0.12 + lean * 0.25;
       } else {
         const b = Math.sin(t * 3.2);
         body.position.y = b * 0.01;

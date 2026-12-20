@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=18';
-import { Renderer3D } from './render3d.js?v=18';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=19';
+import { Renderer3D } from './render3d.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -71,6 +71,7 @@ function startGame(saved) {
     $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
     paused = false;
     view.cam.tx = (11.5 - N / 2) * 1.6; view.cam.tz = (14.5 - N / 2) * 1.6;
+    view.cam.vx = 0; view.cam.vz = 0;
   } catch (err) {
     if (bootStatus) { bootStatus.style.color = '#ff7a7a'; bootStatus.textContent = 'Start error: ' + (err && err.message || err); }
     console.error(err);
@@ -87,30 +88,46 @@ else if (window.__lohAutoStart === 'continue') startGame(loadSaved());
 
 // ---------------------------------------------------------------- HUD buttons
 function setMode(m) {
+  if (!m) return;
   mode = m;
   if (m !== 'rooms') { roomChoice = null; }
   if (held && m !== 'hand') { held.held = false; held = null; }
-  document.querySelectorAll('#mainBar button').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
+  document.querySelectorAll('#mainBar button[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
   $('roomBar').style.display = m === 'rooms' ? '' : 'none';
+  view.setRoomTilt(m === 'rooms');
   updateHint();
 }
 function updateHint() {
   const h = $('hint');
-  if (mode === 'dig') h.textContent = 'Tap or drag rock / gold to mark it for Nibs · tap dug earth to claim';
-  else if (mode === 'rooms') h.textContent = roomChoice ? (roomChoice === 'sell' ? 'Tap a room tile to sell it' : 'Tap claimed floor to place ' + roomChoice.toUpperCase()) : 'Choose a room';
+  if (mode === 'dig') h.textContent = 'Tap rock / gold to dig · tap dug earth to claim · drag to pan';
+  else if (mode === 'rooms') h.textContent = roomChoice ? (roomChoice === 'sell' ? 'Tap a room tile to sell it' : 'Tap claimed floor to place ' + roomChoice.toUpperCase()) : 'Choose a room · tap 🧱 for top-down walls';
   else if (mode === 'hand') h.textContent = held ? 'Tap open floor to drop ' + KINDS[held.kind].name : 'Tap a friendly creature to pick it up';
   else if (mode === 'slap') h.textContent = 'Tap a creature to slap it — it works faster for a while';
 }
-document.querySelectorAll('#mainBar button').forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#mainBar button[data-mode]').forEach((b) => b.onclick = () => setMode(b.dataset.mode));
 document.querySelectorAll('#roomBar button').forEach((b) => b.onclick = () => {
   const r = b.dataset.room;
   if (r === 'back') { setMode('dig'); return; }
-  if (r === 'nib') { sim.callNib(); return; }
+  if (r === 'nib') { sim && sim.callNib(); return; }
   roomChoice = r;
   document.querySelectorAll('#roomBar button').forEach((x) => x.classList.toggle('active', x.dataset.room === roomChoice));
   updateHint();
 });
 setMode('dig');
+
+function syncWallsBtn() {
+  const btn = $('wallsBtn');
+  if (!btn) return;
+  btn.classList.toggle('active', view.wallsLowered);
+  btn.textContent = view.wallsLowered ? '⬇' : '🧱';
+}
+function toggleWalls() {
+  const lowered = view.toggleWalls();
+  syncWallsBtn();
+  msg(lowered ? 'Lowered walls · Top-down view' : 'Full walls · Isometric view');
+  return lowered;
+}
+if ($('wallsBtn')) $('wallsBtn').onclick = toggleWalls;
 $('rotL').onclick = () => view.rotate(-1);
 $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
@@ -122,26 +139,30 @@ $('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted 
 $('saveBtn').onclick = () => { save(); msg('Game saved'); };
 $('menuNewBtn').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} startGame(null); };
 
-// ---------------------------------------------------------------- pointer input
+// ---------------------------------------------------------------- snappy pointer / touch input
 const pointers = new Map();
-let gesture = null; // {type:'tap'|'pan'|'pinch', ...}
-let dragPaint = null;
+let gesture = null; // {type:'pending'|'pan'|'pinch', ...}
+const TAP_SLOP = 12;
+
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture?.(e.pointerId);
+  if (e.button && e.button !== 0) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 1) gesture = { type: 'pending', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
-  else if (pointers.size === 2) {
+  view.cam.vx = 0; view.cam.vz = 0;
+  if (pointers.size === 1) {
+    gesture = { type: 'pending', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0 };
+  } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     gesture = { type: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
   }
 });
+
 canvas.addEventListener('pointermove', (e) => {
   if (!pointers.has(e.pointerId) || !gesture) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (gesture.type === 'pinch' && pointers.size >= 2) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (gesture.d > 0) view.zoomBy(d / gesture.d);
+    if (gesture.d > 4) view.zoomBy(d / gesture.d);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     view.panPixels(mx - gesture.mx, my - gesture.my);
     gesture.d = d; gesture.mx = mx; gesture.my = my;
@@ -149,62 +170,85 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (pointers.size !== 1) return;
   const dist = Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy);
-  if (gesture.type === 'pending' && dist > 16) {
-    // DIG drag paints marks; otherwise pan
-    gesture.type = mode === 'dig' ? 'paint' : 'pan';
-    if (gesture.type === 'paint') { const t0 = view.pickTile(gesture.sx, gesture.sy); dragPaint = t0 ? paintValue(t0) : null; if (t0) applyDig(t0, dragPaint); }
+  if (gesture.type === 'pending' && dist > TAP_SLOP) {
+    gesture.type = 'pan';
+    // pan from start so there's zero jump
+    view.panPixels(e.clientX - gesture.sx, e.clientY - gesture.sy);
+    gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = performance.now();
+    return;
   }
-  if (gesture.type === 'pan') view.panPixels(e.clientX - gesture.lx, e.clientY - gesture.ly);
-  if (gesture.type === 'paint') { const t = view.pickTile(e.clientX, e.clientY); if (t) applyDig(t, dragPaint); }
-  gesture.lx = e.clientX; gesture.ly = e.clientY;
+  if (gesture.type === 'pan') {
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - gesture.lt) / 1000);
+    const dx = e.clientX - gesture.lx, dy = e.clientY - gesture.ly;
+    view.panPixels(dx, dy);
+    gesture.vx = gesture.vx * 0.55 + (dx / dt) * 0.45;
+    gesture.vy = gesture.vy * 0.55 + (dy / dt) * 0.45;
+    gesture.lx = e.clientX; gesture.ly = e.clientY; gesture.lt = now;
+  }
 });
+
 function endPointer(e) {
   if (!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
-  if (gesture && gesture.type === 'pending' && pointers.size === 0) tap(e.clientX, e.clientY);
-  if (pointers.size === 0) { gesture = null; dragPaint = null; }
-  else if (pointers.size === 1) { const [p] = [...pointers.values()]; gesture = { type: 'pan', lx: p.x, ly: p.y, sx: p.x, sy: p.y }; }
+  if (gesture && gesture.type === 'pending' && pointers.size === 0 && e.type === 'pointerup') {
+    tap(e.clientX, e.clientY);
+  } else if (gesture && gesture.type === 'pan' && pointers.size === 0) {
+    // apply gentle pan inertia if recently moving
+    if (performance.now() - gesture.lt < 90) view.setPanVelocityPixels(gesture.vx, gesture.vy);
+  }
+  if (pointers.size === 0) { gesture = null; }
+  else if (pointers.size === 1) {
+    const [p] = [...pointers.values()];
+    gesture = { type: 'pan', lx: p.x, ly: p.y, sx: p.x, sy: p.y, lt: performance.now(), vx: 0, vy: 0 };
+  }
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoomBy(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
 
-function paintValue(tl) {
-  if (tl.x < 0 || tl.z < 0 || tl.x >= N || tl.z >= N) return null;
-  const i = tl.z * N + tl.x, t = sim.tiles[i];
-  if (t === 0 || t === 1) return sim.mark[i] ? 0 : 1;
-  if (t === 2) return sim.claimMark[i] ? 0 : 1;
-  return null;
-}
-function applyDig(tl, want) {
-  if (!sim || want === null || tl.x < 0 || tl.z < 0 || tl.x >= N || tl.z >= N) return;
-  const i = tl.z * N + tl.x, t = sim.tiles[i];
-  const cur = (t === 0 || t === 1) ? sim.mark[i] : t === 2 ? sim.claimMark[i] : null;
-  if (cur === null || cur === want) return;
-  sim.tapDig(tl.x, tl.z);
-}
 function tap(px, py) {
   if (!sim || paused) return;
   const tl = view.pickTile(px, py);
-  if (!tl) return;
-  if (mode === 'dig') { const w = paintValue(tl); applyDig(tl, w); return; }
+  if (!tl || tl.x < 0 || tl.z < 0 || tl.x >= N || tl.z >= N) return;
+  const idx = tl.z * N + tl.x;
+  const tileType = sim.tiles[idx];
+  const isWall = tileType === 0 || tileType === 1 || tileType === 7;
+  if (mode === 'dig') {
+    sim.tapDig(tl.x, tl.z);
+    view.showTapRipple(tl.x, tl.z, tileType === 2 ? 0x6ad0ff : 0x6dff7a, isWall);
+    return;
+  }
   if (mode === 'rooms') {
     if (!roomChoice) { msg('Choose a room first'); return; }
     if (roomChoice === 'sell') sim.sell(tl.x, tl.z); else sim.placeRoom(roomChoice, tl.x, tl.z);
+    view.showTapRipple(tl.x, tl.z, roomChoice === 'sell' ? 0xff7a5a : 0xffd24a, false);
     return;
   }
   const g = view.screenToGround(px, py);
   const gx = g.x / 1.6 + N / 2, gz = g.z / 1.6 + N / 2;
   if (mode === 'hand') {
-    if (held) { if (sim.drop(held, tl.x, tl.z)) { held = null; updateHint(); } return; }
-    const u = sim.unitAt(gx, gz, 0.9);
-    if (u && u.team === 'ally') { held = u; u.held = true; if (u.state === 'sleep') u.state = 'idle'; u.path = null; u.job = null; u.slot = null; selectedId = u.id; updateHint(); }
-    else if (u) msg('You can only pick up your own creatures');
+    if (held) {
+      if (sim.drop(held, tl.x, tl.z)) {
+        view.showTapRipple(tl.x, tl.z, 0xffe094, false);
+        held = null; updateHint();
+      }
+      return;
+    }
+    const u = sim.unitAt(gx, gz, 0.95);
+    if (u && u.team === 'ally') {
+      held = u; u.held = true; if (u.state === 'sleep') u.state = 'idle'; u.path = null; u.job = null; u.slot = null; selectedId = u.id;
+      view.showTapRipple(Math.floor(u.x), Math.floor(u.z), 0xffe094, false);
+      updateHint();
+    } else if (u) msg('You can only pick up your own creatures');
     return;
   }
   if (mode === 'slap') {
-    const u = sim.unitAt(gx, gz, 0.9);
-    if (u && u.team === 'ally') sim.slap(u);
+    const u = sim.unitAt(gx, gz, 0.95);
+    if (u && u.team === 'ally') {
+      sim.slap(u);
+      view.showTapRipple(Math.floor(u.x), Math.floor(u.z), 0xff6a5a, false);
+    }
   }
 }
 
@@ -242,4 +286,4 @@ window.addEventListener('pagehide', save);
 requestAnimationFrame(frame);
 
 // debug/testing hook
-window.__loh = { get sim() { return sim; }, view, start: startGame, tap, setMode, pick: (x, y) => view.pickTile(x, y), project: (x, z) => view.project(x + 0.5, 0.5, z + 0.5) };
+window.__loh = { get sim() { return sim; }, view, start: startGame, tap, setMode, toggleWalls, pick: (x, y) => view.pickTile(x, y), project: (x, z) => view.project(x + 0.5, 0.5, z + 0.5) };

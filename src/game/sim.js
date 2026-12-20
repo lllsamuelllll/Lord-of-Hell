@@ -220,9 +220,7 @@ export class Sim {
     if (!inb(x, z) || this.over) return;
     const i = idx(x, z), t = this.tiles[i];
     if (t === ROCK || t === GOLD) {
-      let touch = false;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && this.walkable(x + dx, z + dz)) touch = true;
-      if (!touch) { this.emit('msg', { text: 'Rock must touch your dug tunnels first' }); return; }
+      // Allow marking any rock/gold tile deep inside solid terrain; Nibs tunnel through step by step.
       this.mark[i] = this.mark[i] ? 0 : 1; this.touch();
       this.emit('sfx', { name: 'mark' });
     } else if (t === DUG) {
@@ -600,7 +598,7 @@ export class Sim {
     const busy = (type, x, z) => this.units.filter((o) => o !== u && o.kind === 'nib' && o.job && o.job.type === type && o.job.x === x && o.job.z === z).length;
     for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
       const i = idx(x, z);
-      if (this.mark[i] && this.isSolidTile(x, z) && busy('dig', x, z) < 2) jobs.push({ type: 'dig', x, z, pri: 0 });
+      if (this.mark[i] && this.isSolidTile(x, z) && busy('dig', x, z) < 2 && D4.some(([dx, dz]) => this.walkable(x + dx, z + dz))) jobs.push({ type: 'dig', x, z, pri: 0 });
     }
     if (u.carry <= 0) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const i = idx(x, z); if (this.goldPile[i] > 0 && busy('pickup', x, z) < 1) jobs.push({ type: 'pickup', x, z, pri: 1 }); }
     for (let i = 0; i < N * N; i++) {
