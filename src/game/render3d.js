@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=23).
+// Lord of Hell — playable 3D renderer (?v=24).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=23';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=23';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=23';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=23';
-import { createBuildScaffold } from '../models/rooms.js?v=23';
-import { glowSprite } from '../models/hero-common.js?v=23';
-import { createModel as createNib } from '../models/nib.js?v=23';
-import { createModel as createGoblin } from '../models/goblin.js?v=23';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=23';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=23';
-import { createModel as createWisp } from '../models/wisp.js?v=23';
-import { createModel as createWarlock } from '../models/warlock.js?v=23';
-import { createModel as createGnasher } from '../models/gnasher.js?v=23';
-import { createModel as createScout } from '../models/scout.js?v=23';
-import { createModel as createKnight } from '../models/knight.js?v=23';
-import { createModel as createMarshal } from '../models/marshal.js?v=23';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=23';
+import { buildEnvironment } from '../environment.js?v=24';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=24';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=24';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=24';
+import { createBuildScaffold } from '../models/rooms.js?v=24';
+import { glowSprite } from '../models/hero-common.js?v=24';
+import { createModel as createNib } from '../models/nib.js?v=24';
+import { createModel as createGoblin } from '../models/goblin.js?v=24';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=24';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=24';
+import { createModel as createWisp } from '../models/wisp.js?v=24';
+import { createModel as createWarlock } from '../models/warlock.js?v=24';
+import { createModel as createGnasher } from '../models/gnasher.js?v=24';
+import { createModel as createScout } from '../models/scout.js?v=24';
+import { createModel as createKnight } from '../models/knight.js?v=24';
+import { createModel as createMarshal } from '../models/marshal.js?v=24';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=24';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -99,7 +99,7 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR (?v=23) — ONE large beveled gothic charcoal-slate flagstone per tile
+  // 1. CLAIMED FLOOR (?v=24) — ONE large beveled gothic charcoal-slate flagstone per tile
   const [cf, cb] = pair();
   {
     const g = cf.getContext('2d'), b = cb.getContext('2d');
@@ -263,7 +263,7 @@ function buildTextures() {
     }
   }
 
-  // 6. DEN / LAIR (?v=23) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
+  // 6. DEN / LAIR (?v=24) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
   const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
@@ -275,7 +275,7 @@ function buildTextures() {
     b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 7. HATCHERY (?v=23) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
+  // 7. HATCHERY (?v=24) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
   const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
@@ -302,7 +302,7 @@ function buildTextures() {
     grain(g, b, 909, 6000, 0.18);
   }
 
-  // 8. TRAINING ROOM (?v=23) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
+  // 8. TRAINING ROOM (?v=24) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
   const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
@@ -322,7 +322,7 @@ function buildTextures() {
     grain(g, b, 616, 6500, 0.14);
   }
 
-  // 9. VAULT / TREASURY (?v=23) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
+  // 9. VAULT / TREASURY (?v=24) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
   const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
@@ -844,7 +844,7 @@ export class Renderer3D {
     addRoomFloor(buckets.vault, this.tex.vault, 0.32, 0.45);
 
 
-    // --- ?v=23 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
+    // --- ?v=24 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
     {
       const isSame = (x, z, type) => {
         if (x < 0 || z < 0 || x >= N || z >= N) return false;
@@ -1024,11 +1024,12 @@ export class Renderer3D {
       if (obj.update) this.animated.push(obj);
       return obj;
     };
-    this.heartObj = place(createDungeonHeart(), sim.heart.x + 0.5, sim.heart.z + 0.5, 0.62);
-    this.portalObj = place(createCreaturePortal(), sim.portal.x + 0.5, sim.portal.z + 0.5, 0.42);
-    this.gateObj = place(createHeroPortal(), sim.gate.x + 0.5, sim.gate.z + 0.5, 0.42, Math.PI);
-    lightAnchors.push({ x: wx(sim.heart.x + 0.5), y: 2.1, z: wz(sim.heart.z + 0.5), col: 0xff5a36, inten: 4.5 });
-    lightAnchors.push({ x: wx(sim.portal.x + 0.5), y: 1.8, z: wz(sim.portal.z + 0.5), col: 0xc058ff, inten: 3.2 });
+    this.heartObj = place(createDungeonHeart(), sim.heart.x + 0.5, sim.heart.z + 0.5, 0.64);
+    this.portalObj = place(createCreaturePortal(), sim.portal.x + 0.5, sim.portal.z + 0.5, 0.50);
+    this.gateObj = place(createHeroPortal(), sim.gate.x + 0.5, sim.gate.z + 0.5, 0.50, 0);
+    lightAnchors.push({ x: wx(sim.heart.x + 0.5), y: 2.1, z: wz(sim.heart.z + 0.5), col: 0xff3648, inten: 4.8 });
+    lightAnchors.push({ x: wx(sim.portal.x + 0.5), y: 1.8, z: wz(sim.portal.z + 0.5), col: 0xb848ff, inten: 3.4 });
+    lightAnchors.push({ x: wx(sim.gate.x + 0.5), y: 1.8, z: wz(sim.gate.z + 0.5), col: 0xffe298, inten: 3.6 });
 
     // Identify center hearth tiles for 3x3+ Dens
     const hearthTiles = new Set();
@@ -1559,7 +1560,6 @@ export class Renderer3D {
     if (sim.tiles && sim.version !== this.terrainVersion) this.rebuildTerrain(sim);
     this.updateCamera(dt);
     for (const a of this.animated || []) a.update(t);
-    this.heartObj?.update(t); this.portalObj?.update(t); this.gateObj?.update(t);
     // Warm torch & hearth flame flicker
     for (const tf of this.torchFlames || []) {
       const f = 1 + Math.sin(t * 11 + tf.ph) * 0.1 + Math.sin(t * 19 + tf.ph * 2) * 0.06;
