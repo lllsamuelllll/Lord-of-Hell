@@ -49,21 +49,21 @@ export const LEVELS = [
     heroLevels: [1, 1, 2, 2, 2],
   },
   {
-    level: 3, name: 'Rock Maze', sub: 'Winding corridors — watch for the first Marshal.',
-    gold: 240, gateHp: 740, firstRaid: 165, raidGap: 140,
-    heart: { x: 5, z: 18 }, portal: { x: 5, z: 14 }, gate: { x: 18, z: 3 },
-    dugRects: [[8, 17, 16, 18], [15, 11, 16, 17], [9, 11, 15, 12], [9, 5, 10, 11], [10, 5, 17, 6]],
-    bedrockRects: [[11, 13, 13, 15], [12, 7, 15, 9], [6, 7, 7, 10]],
-    veins: [[3, 11], [3, 12], [8, 14], [9, 14], [18, 16], [19, 16], [19, 17], [18, 10], [19, 10], [5, 5], [6, 5], [13, 3], [14, 3], [12, 20], [13, 20]],
+    level: 3, name: 'The Iron Chokepoints', sub: 'Bedrock ribs, Dark Shrine, and twin fortified Hero Portals.',
+    gold: 220, gateHp: 420, firstRaid: 180, raidGap: 150,
+    heart: { x: 11, z: 13 }, portal: { x: 11, z: 9 }, gate: { x: 3, z: 5 }, gates: [{ x: 3, z: 5 }, { x: 20, z: 19 }],
+    dugRects: [[3, 8, 5, 10], [15, 18, 18, 19], [18, 15, 19, 18]],
+    bedrockRects: [[6, 3, 7, 8], [6, 11, 7, 15], [15, 13, 17, 15], [14, 18, 14, 21], [15, 4, 16, 8], [17, 8, 20, 8]],
+    veins: [[8, 12], [8, 13], [14, 12], [14, 13], [18, 5], [19, 5], [18, 6], [19, 6], [20, 6], [9, 6], [10, 6], [4, 16], [5, 16], [11, 18], [12, 18]],
     waves: [
-      ['scout', 'scout'],
-      ['scout', 'knight'],
-      ['knight', 'knight'],
+      ['scout', 'scout', 'knight'],
       ['knight', 'knight', 'scout'],
-      ['marshal', 'scout', 'scout'],
+      ['knight', 'knight', 'knight'],
       ['marshal', 'knight', 'scout'],
+      ['marshal', 'knight', 'knight'],
+      ['marshal', 'marshal', 'knight'],
     ],
-    heroLevels: [1, 2, 2, 2, 3, 3],
+    heroLevels: [2, 2, 2, 3, 3, 4],
   },
   {
     level: 4, name: 'Gilded Seam', sub: 'A rich gold vein seals the path to the gate.',
@@ -197,9 +197,9 @@ export const LEVELS = [
 ];
 export const TOTAL_WAVES = LEVELS[0].waves.length;
 
-export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35, library: 60 };
-export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault', library: 'Library' };
-export const ROOM_UNLOCK = { library: 2 };
+export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35, library: 60, shrine: 90 };
+export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault', library: 'Library', shrine: 'Dark Shrine' };
+export const ROOM_UNLOCK = { library: 2, shrine: 3 };
 const SELL_RATIO = 0.5;
 
 export const KINDS = {
@@ -252,9 +252,13 @@ export class Sim {
     this.warned = false;
     this.over = null;
     this.tiles = new Uint8Array(N * N).fill(ROCK);
+    this.reinforced = new Uint8Array(N * N);
     this.mark = new Uint8Array(N * N);
     this.claimMark = new Uint8Array(N * N);
     this.room = new Array(N * N).fill(null);
+    this.mana = lv >= 3 ? 35 : 0;
+    this.maxMana = 100;
+    this.healCooldown = 0;
     this.built = new Uint8Array(N * N);
     this.work = new Float32Array(N * N);
     this.goldPile = new Float32Array(N * N);
@@ -313,7 +317,8 @@ export class Sim {
       id: this.nextId++, kind, team, x: x + 0.5, z: z + 0.5,
       level: 1, xp: 0, hp: Math.round(K.hp * HP_MULT), maxHp: Math.round(K.hp * HP_MULT),
       state: 'idle', job: null, path: null, pathI: 0, timer: Math.random() * 2,
-      cd: 0, hunger: 0.1, tired: 0.05, carry: 0, held: false, slap: 0, face: 0,
+      cd: 0, hunger: 0.1, tired: 0.05, mood: 80, lastSlapAt: -999, moodWarned: false,
+      carry: 0, held: false, slap: 0, face: 0,
       bed: -1, hurt: 0, dead: false, slot: null, attackAnim: 0, purpose: null,
     };
     if (team === 'hero') { u.level = this.heroLevel || 1; const m = 1 + 0.3 * (u.level - 1); u.maxHp = u.hp = Math.round(K.hp * HP_MULT * m); }
@@ -527,15 +532,59 @@ export class Sim {
     if (!u || u.team !== 'ally') return;
     u.slap = 8;
     u.hp = Math.max(1, u.hp - Math.round(u.maxHp * 0.03));
+    if (this.level >= 3 && u.kind !== 'nib') {
+      if (this.time - (u.lastSlapAt ?? -999) < 30) {
+        u.mood = Math.max(0, (u.mood ?? 80) - 12);
+        this.checkMoodWarn(u);
+      }
+      u.lastSlapAt = this.time;
+    }
     this.pop(u.x, u.z, 'SLAP!', '#ff9a5a', 1.6);
     this.emit('sfx', { name: 'slap' });
+  }
+  checkMoodWarn(u) {
+    if (this.level < 3 || u.team !== 'ally' || u.kind === 'nib') return;
+    if ((u.mood ?? 80) < 30 && !u.moodWarned) {
+      u.moodWarned = true;
+      this.emit('msg', { text: KINDS[u.kind].name + ' is angry! Feed, heal, or send to Dark Shrine.' });
+    } else if ((u.mood ?? 80) >= 45) {
+      u.moodWarned = false;
+    }
+  }
+  castHeal(gx, gz) {
+    if (this.level < 3) return false;
+    if (this.healCooldown > 0) { this.emit('msg', { text: 'Heal recharging…' }); return false; }
+    if (this.mana < 30) { this.emit('msg', { text: 'Need 30 Mana for Heal (' + Math.floor(this.mana) + '/30)' }); return false; }
+    const allies = this.units
+      .filter((u) => !u.dead && !u.held && u.team === 'ally' && Math.hypot(u.x - gx, u.z - gz) <= 2.3)
+      .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))
+      .slice(0, 4);
+    if (!allies.length) { this.emit('msg', { text: 'Tap near your creatures to cast Heal' }); return false; }
+    this.mana = Math.max(0, this.mana - 30);
+    this.healCooldown = 3.0;
+    for (const u of allies) {
+      const amt = Math.max(6, Math.round(u.maxHp * 0.45));
+      const before = u.hp;
+      u.hp = Math.min(u.maxHp, u.hp + amt);
+      u.mood = Math.min(100, (u.mood ?? 80) + 20);
+      this.checkMoodWarn(u);
+      const gained = Math.max(1, Math.round(u.hp - before));
+      this.pop(u.x, u.z, '+' + gained + ' HP', '#5effc8', 1.75);
+      this.emit('heal', { x: u.x, z: u.z, spell: true });
+    }
+    this.emit('healspell', { x: gx, z: gz });
+    this.emit('sfx', { name: 'heal' });
+    return true;
   }
   drop(u, x, z) {
     if (!u) return false;
     x = Math.floor(x); z = Math.floor(z);
     if (!this.owned(x, z) && this.t(x, z) !== DUG) { this.emit('msg', { text: 'Drop onto open floor' }); return false; }
     u.x = x + 0.5; u.z = z + 0.5; u.held = false; u.path = null; u.job = null; u.state = 'idle'; u.slot = null; u.purpose = null;
-    if (u.state === 'sleep') u.state = 'idle';
+    const di = idx(x, z);
+    if (u.team === 'ally' && u.kind !== 'nib' && this.room[di] === 'shrine' && this.built[di] && (u.hp < u.maxHp || (u.mood ?? 80) < 95)) {
+      u.state = 'shrine'; u.timer = 14; u.slot = di; u.purpose = 'shrine';
+    }
     return true;
   }
   launchWave() {
@@ -558,6 +607,8 @@ export class Sim {
     if (this.over) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    if (this.healCooldown > 0) this.healCooldown = Math.max(0, this.healCooldown - dt);
+    this.updateMana(dt);
     this.updateWaves();
     this.updatePortal(dt);
     for (const u of this.units) {
@@ -599,15 +650,22 @@ export class Sim {
     if (this.nextWaveAt - this.time >= 20) this.warned = false;
   }
 
+  updateMana(dt) {
+    if (this.level < 3) return;
+    const libTiles = this.roomTiles('library').length;
+    const studying = this.monsters().filter((m) => m.kind === 'warlock' && m.state === 'study').length;
+    const rate = libTiles > 0 ? Math.min(5.0, 2.0 + studying * 1.0) : 0.25;
+    this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
+  }
   attractPool() {
-    // ?v=29 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=30 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
     // L4+: Skeleton comes only from Prison conversion (?v=31) — never from the Portal
-    if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9)) pool.push('gnasher');
+    if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
   updatePortal(dt) {
@@ -652,6 +710,7 @@ export class Sim {
     const lm = 1 + 0.4 * (u.level - 1);
     let dmg = K.atk * lm * (0.85 + Math.random() * 0.3);
     if (u.team === 'ally' && (u.hunger > 0.85 || u.tired > 0.85)) dmg *= 0.75;
+    if (this.level >= 3 && u.team === 'ally' && u.kind !== 'nib' && (u.mood ?? 80) < 30) dmg *= 0.8;
     if (u.slap > 0) dmg *= 1.2;
     if (u.team === 'ally' && K.ranged && u.study) dmg += u.study;
     dmg = Math.max(1, Math.round(dmg));
@@ -679,7 +738,10 @@ export class Sim {
     v.dead = true; v.hp = 0;
     if (v.bed >= 0) { this.bedOwner[v.bed] = -1; v.bed = -1; }
     if (v.carry) { this.goldPile[idx(Math.floor(v.x), Math.floor(v.z))] += v.carry; v.carry = 0; }
-    if (killer && killer.team === 'ally' && killer.kind !== 'nib' && v.team === 'hero') this.gainXp(killer, 30 + 10 * v.level);
+    if (killer && killer.team === 'ally' && killer.kind !== 'nib' && v.team === 'hero') {
+      this.gainXp(killer, 30 + 10 * v.level);
+      if (this.level >= 3) { killer.mood = Math.min(100, (killer.mood ?? 80) + 8); this.checkMoodWarn(killer); }
+    }
     if (v.team === 'hero') for (const m of this.monsters()) if (m !== killer && Math.hypot(m.x - v.x, m.z - v.z) < 4) this.gainXp(m, 10);
     this.emit('death', { x: v.x, z: v.z, kind: v.kind });
   }
@@ -702,6 +764,13 @@ export class Sim {
   updateMonster(u, dt) {
     u.hunger = Math.min(1, u.hunger + dt * 0.0045);
     u.tired = Math.min(1, u.tired + dt * 0.0038);
+    if (this.level >= 3) {
+      if (u.mood === undefined) u.mood = 80;
+      if (u.hunger > 0.7) u.mood = Math.max(0, u.mood - dt * 0.45);
+      if (u.tired > 0.75) u.mood = Math.max(0, u.mood - dt * 0.45);
+      if (u.hp < u.maxHp * 0.4) u.mood = Math.max(0, u.mood - dt * 0.35);
+      this.checkMoodWarn(u);
+    }
     const foe = this.nearestEnemy(u, KINDS[u.kind].ranged ? 4.5 : 3.5);
     if (foe && this.losClear(u.x, u.z, foe.x, foe.z)) {
       if (u.state === 'sleep') this.wake(u);
@@ -719,6 +788,7 @@ export class Sim {
     }
     if (u.state === 'sleep') {
       u.tired = Math.max(0, u.tired - dt * 0.05);
+      if (this.level >= 3) { u.mood = Math.min(100, (u.mood ?? 80) + dt * 1.2); this.checkMoodWarn(u); }
       if (u.tired <= 0.02 || u.hunger > 0.9) this.wake(u);
       return;
     }
@@ -730,6 +800,7 @@ export class Sim {
       u.timer -= dt;
       if (Math.floor(u.timer * 2) !== Math.floor((u.timer + dt) * 2)) this.emit('feathers', { x: u.x, z: u.z });
       u.hunger = Math.max(0, u.hunger - dt * 0.25);
+      if (this.level >= 3) { u.mood = Math.min(100, (u.mood ?? 80) + dt * 2.5); this.checkMoodWarn(u); }
       u.attackAnim = 0.3;
       if (u.hunger <= 0.02 || u.timer <= 0) { u.state = 'idle'; u.timer = 1; u.slot = null; u.purpose = null; }
       return;
@@ -743,7 +814,8 @@ export class Sim {
         u.attackAnim = 0.6;
         if (KINDS[u.kind].ranged) this.emit('bolt', { x: u.x, z: u.z, tx: d.x, tz: d.z, kind: u.kind });
         this.emit('dummyhit', { x: d.x, z: d.z });
-        u.trainXp = (u.trainXp || 0) + 4;
+        const happyBoost = (this.level >= 3 && (u.mood ?? 80) >= 70) ? 1.15 : 1;
+        u.trainXp = (u.trainXp || 0) + 4 * happyBoost;
         if (u.trainXp >= 12) { u.trainXp = 0; this.gainXp(u, 6); }
       }
       u.timer -= dt;
@@ -756,6 +828,17 @@ export class Sim {
       if (u.timer <= 0) {
         u.state = 'idle'; u.purpose = null; u.timer = 2;
         if (!u.study) { u.study = 1; this.pop(u.x, u.z, 'Studied · +1 bolt', '#b9a0ff', 1.9); this.emit('study', { id: u.id }); }
+      }
+      return;
+    }
+    if (u.state === 'shrine') {
+      u.timer -= dt;
+      const healRate = Math.max(5.5, u.maxHp * 0.09);
+      u.hp = Math.min(u.maxHp, u.hp + healRate * dt);
+      if (this.level >= 3) { u.mood = Math.min(100, (u.mood ?? 80) + dt * 4.5); this.checkMoodWarn(u); }
+      if (Math.floor(u.timer * 1.4) !== Math.floor((u.timer + dt) * 1.4)) this.emit('heal', { x: u.x, z: u.z });
+      if ((u.hp >= u.maxHp && (u.mood ?? 80) >= 88) || u.timer <= 0) {
+        u.state = 'idle'; u.purpose = null; u.slot = null; u.timer = 1.5;
       }
       return;
     }
@@ -776,11 +859,20 @@ export class Sim {
         if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'eat'; u.slot = pick; return; }
       }
     }
+    if (u.hp < u.maxHp * 0.85 || (this.level >= 3 && (u.mood ?? 80) < 65)) {
+      const shs = this.roomTiles('shrine');
+      if (shs.length) {
+        const free = shs.filter((i) => !this.units.some((o) => o !== u && (o.purpose === 'shrine' || o.state === 'shrine') && o.slot === i && !o.dead));
+        const list = free.length ? free : shs;
+        const pick = list[Math.floor(Math.random() * list.length)];
+        if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'shrine'; u.slot = pick; return; }
+      }
+    }
     if (u.kind === 'warlock' && Math.random() < (u.study ? 0.35 : 0.8)) {
       const ls = this.roomTiles('library');
       if (ls.length) { const pick = ls[Math.floor(Math.random() * ls.length)]; if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'study'; return; } }
     }
-    if (u.level < 5 && Math.random() < 0.6) {
+    if (u.level < 5 && !(this.level >= 3 && (u.mood ?? 80) < 30) && Math.random() < 0.6) {
       const spot = this.findTrainSpot(u);
       if (spot && this.goTo(u, Math.floor(spot.x), Math.floor(spot.z))) { u.state = 'goto'; u.purpose = 'train'; u.slot = spot; return; }
     }
@@ -796,6 +888,7 @@ export class Sim {
       u.x = bx + 0.5; u.z = bz + 0.5; u.state = 'sleep'; u.face = 0;
     } else if (p === 'eat') { u.state = 'eat'; u.timer = 6; }
     else if (p === 'study') { u.state = 'study'; u.timer = 14 + Math.random() * 6; u.attackAnim = 0; }
+    else if (p === 'shrine') { u.state = 'shrine'; u.timer = 14 + Math.random() * 6; u.attackAnim = 0; }
     else if (p === 'train' && u.slot) {
       if (this.walkable(Math.floor(u.slot.x), Math.floor(u.slot.z))) { u.x = u.slot.x; u.z = u.slot.z; }
       u.state = 'train'; u.timer = 25 + Math.random() * 15;
@@ -906,11 +999,12 @@ export class Sim {
       u.face = Math.atan2(j.x + 0.5 - u.x, j.z + 0.5 - u.z);
       if (j.type === 'dig') {
         if (!this.mark[i] || !this.isSolidTile(j.x, j.z)) { u.state = 'idle'; u.job = null; return; }
-        this.work[i] += dt / (5.5 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        const durMult = this.reinforced[i] ? 3.5 : 1;
+        this.work[i] += dt / ((5.5 * durMult) / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (Math.random() < dt * 3) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: this.tiles[i] === GOLD });
         if (this.work[i] >= 1) {
           const wasGold = this.tiles[i] === GOLD;
-          this.tiles[i] = DUG; this.mark[i] = 0; this.work[i] = 0;
+          this.tiles[i] = DUG; this.mark[i] = 0; this.reinforced[i] = 0; this.work[i] = 0;
           if (wasGold) { this.goldPile[i] += this.goldValue[i]; this.pop(j.x + 0.5, j.z + 0.5, 'Gold mined!', '#ffd24a'); }
           this.touch();
           u.state = 'idle'; u.job = null;
@@ -926,6 +1020,15 @@ export class Sim {
           this.built[i] = 1; this.work[i] = 0; this.touch();
           this.pop(j.x + 0.5, j.z + 0.5, ROOM_NAME[this.room[i]] + ' built', '#bff5c8');
           this.assignBeds();
+          u.state = 'idle'; u.job = null;
+        }
+      } else if (j.type === 'reinforce') {
+        if (this.tiles[i] !== ROCK || this.reinforced[i] || this.mark[i]) { u.state = 'idle'; u.job = null; return; }
+        this.work[i] += dt / (2.4 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        if (Math.random() < dt * 2.5) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: false });
+        if (this.work[i] >= 1) {
+          this.reinforced[i] = 1; this.work[i] = 0; this.touch();
+          this.pop(j.x + 0.5, j.z + 0.5, 'Reinforced!', '#c8d4e8', 1.6);
           u.state = 'idle'; u.job = null;
         }
       } else if (j.type === 'pickup') {
@@ -951,13 +1054,16 @@ export class Sim {
       const x = i % N, z = Math.floor(i / N);
       if (this.room[i] && !this.built[i] && busy('build', x, z) < 2) jobs.push({ type: 'build', x, z, pri: 2 });
       if (this.tiles[i] === DUG && this.claimable(x, z) && busy('claim', x, z) < 1) jobs.push({ type: 'claim', x, z, pri: this.claimMark[i] ? 1.5 : 3 });
+      if (this.level >= 3 && x > 0 && x < N - 1 && z > 0 && z < N - 1 && this.tiles[i] === ROCK && !this.reinforced[i] && !this.mark[i] && busy('reinforce', x, z) < 1 && D4.some(([dx, dz]) => this.owned(x + dx, z + dz)) && D4.some(([dx, dz]) => this.walkable(x + dx, z + dz))) {
+        jobs.push({ type: 'reinforce', x, z, pri: 4 });
+      }
     }
     const heroes = this.heroes();
     const nearHero = (x, z) => heroes.some((h) => Math.hypot(h.x - (x + 0.5), h.z - (z + 0.5)) < 4.5);
     jobs.sort((a, b) => a.pri - b.pri || (Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)));
     for (const j of jobs.slice(0, 12)) {
       if (nearHero(j.x, j.z)) continue;
-      const ok = j.type === 'dig' ? this.goToAdjacent(u, j.x, j.z) : this.goTo(u, j.x, j.z);
+      const ok = (j.type === 'dig' || j.type === 'reinforce') ? this.goToAdjacent(u, j.x, j.z) : this.goTo(u, j.x, j.z);
       if (ok) { u.job = j; u.state = 'goto'; return; }
     }
     if (Math.random() < 0.3) { const x = this.heart.x + Math.floor((Math.random() - 0.5) * 6), z = this.heart.z + Math.floor((Math.random() - 0.5) * 6); if (this.walkable(x, z) && this.goTo(u, x, z)) { u.state = 'goto'; u.job = null; u.purpose = 'wander'; } }
@@ -1091,23 +1197,26 @@ export class Sim {
     const r3 = (a) => Array.from(a).map((v) => +(+v).toFixed(3));
     return JSON.stringify({
       v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, gates: this.gates.map((g) => ({ id: g.id, hp: g.hp, dead: g.dead })), wave: this.wave, nextWaveAt: this.nextWaveAt,
-      tiles: Array.from(this.tiles), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
+      tiles: Array.from(this.tiles), reinforced: Array.from(this.reinforced), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
       work: r3(this.work), goldPile: Array.from(this.goldPile), goldValue: Array.from(this.goldValue), bedOwner: Array.from(this.bedOwner),
+      mana: +((this.mana || 0).toFixed(2)),
       nibCost: this.nibCost, portalTimer: this.portalTimer, nextId: this.nextId, over: this.over, recruitCount: this.recruitCount,
-      units: this.units.filter((u) => !u.dead).map((u) => ({ id: u.id, kind: u.kind, team: u.team, x: +u.x.toFixed(3), z: +u.z.toFixed(3), level: u.level, xp: u.xp, hp: u.hp, maxHp: u.maxHp, hunger: +u.hunger.toFixed(3), tired: +u.tired.toFixed(3), carry: u.carry, bed: u.bed, study: u.study || 0 })),
+      units: this.units.filter((u) => !u.dead).map((u) => ({ id: u.id, kind: u.kind, team: u.team, x: +u.x.toFixed(3), z: +u.z.toFixed(3), level: u.level, xp: u.xp, hp: u.hp, maxHp: u.maxHp, hunger: +u.hunger.toFixed(3), tired: +u.tired.toFixed(3), mood: Math.round(u.mood ?? 80), carry: u.carry, bed: u.bed, study: u.study || 0 })),
     });
   }
   load(s) {
     const d = typeof s === 'string' ? JSON.parse(s) : s;
     this.newGame(d.level || 1);
-    for (const k of ['time', 'gold', 'heartHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over']) if (d[k] !== undefined) this[k] = d[k];
+    for (const k of ['time', 'gold', 'heartHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over', 'mana']) if (d[k] !== undefined) this[k] = d[k];
     this.recruitCount = d.recruitCount || 0;
     if (Array.isArray(d.gates)) d.gates.forEach((sg, i) => { const g = this.gates[i]; if (g) { g.hp = sg.hp; g.dead = !!sg.dead; } });
     else if (d.gateHp !== undefined) this.gateHp = d.gateHp; // pre-v29 save: single gate
-    this.tiles = Uint8Array.from(d.tiles); this.mark = Uint8Array.from(d.mark); this.claimMark = Uint8Array.from(d.claimMark || new Array(N * N).fill(0));
+    this.tiles = Uint8Array.from(d.tiles);
+    this.reinforced = Uint8Array.from(d.reinforced || new Array(N * N).fill(0));
+    this.mark = Uint8Array.from(d.mark); this.claimMark = Uint8Array.from(d.claimMark || new Array(N * N).fill(0));
     this.room = d.room; this.built = Uint8Array.from(d.built); this.work = Float32Array.from(d.work); this.goldPile = Float32Array.from(d.goldPile);
     this.goldValue = Float32Array.from(d.goldValue); this.bedOwner = Int32Array.from(d.bedOwner);
-    this.units = d.units.map((u) => ({ ...u, state: 'idle', job: null, path: null, pathI: 0, cd: 0, timer: Math.random() * 2, slap: 0, face: 0, held: false, hurt: 0, dead: false, slot: null, attackAnim: 0, purpose: null }));
+    this.units = d.units.map((u) => ({ ...u, mood: u.mood ?? 80, lastSlapAt: -999, moodWarned: false, state: 'idle', job: null, path: null, pathI: 0, cd: 0, timer: Math.random() * 2, slap: 0, face: 0, held: false, hurt: 0, dead: false, slot: null, attackAnim: 0, purpose: null }));
     this.version++;
     this.assignBeds();
   }

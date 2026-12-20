@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=29';
-import { Renderer3D } from './render3d.js?v=29';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=30';
+import { Renderer3D } from './render3d.js?v=30';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -30,7 +30,7 @@ function sfx(name) {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     const o = actx.createOscillator(), g = actx.createGain();
-    const f = { mark: 520, build: 300, slap: 160, wave: 110 }[name] || 400;
+    const f = { mark: 520, build: 300, slap: 160, wave: 110, heal: 660 }[name] || 400;
     o.frequency.value = f; o.type = name === 'slap' ? 'square' : 'triangle';
     g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.18);
     o.connect(g).connect(actx.destination);
@@ -51,8 +51,8 @@ function bindSim(s) {
     if (type === 'pop') pops.push({ id: popId++, ...d, age: 0, life: 1.4 });
     else if (type === 'msg') msg(d.text);
     else if (type === 'sfx') sfx(d.name);
-    else if (type === 'wave') { banner('⚔ WAVE ' + d.wave + ' / ' + TOTAL_WAVES + ' — ' + d.count + ' heroes!'); sfx('wave'); }
-    else if (type === 'bolt' || type === 'chips' || type === 'feathers' || type === 'death' || type === 'dummyhit') view.addFx(type, d);
+    else if (type === 'wave') { banner('⚔ WAVE ' + d.wave + ' / ' + s.totalWaves + ' — ' + d.count + ' heroes!'); sfx('wave'); }
+    else if (type === 'bolt' || type === 'chips' || type === 'feathers' || type === 'death' || type === 'dummyhit' || type === 'heal' || type === 'healspell') view.addFx(type, d);
     else if (type === 'gatefall') { if (d.left > 0) { banner('⛩ HERO PORTAL ' + (d.total - d.left) + ' / ' + d.total + ' DESTROYED!'); msg(d.left + ' Hero Portal' + (d.left > 1 ? 's' : '') + ' remain'); } view.addFx('death', { x: d.x + 0.5, z: d.z + 0.5, kind: 'knight' }); }
     else if (type === 'over') showEnd(d.win);
   });
@@ -164,6 +164,7 @@ function updateHint() {
   else if (mode === 'rooms') h.textContent = roomChoice ? (roomChoice === 'sell' ? 'Tap a room tile to sell it' : 'Tap claimed floor to place ' + roomChoice.toUpperCase()) : 'Choose a room · tap 🧱 for top-down walls';
   else if (mode === 'hand') h.textContent = held ? 'Tap open floor to drop ' + KINDS[held.kind].name : 'Tap a friendly creature to pick it up';
   else if (mode === 'slap') h.textContent = 'Tap a creature to slap it — it works faster for a while';
+  else if (mode === 'heal') h.textContent = 'Tap near your creatures to cast Heal (30 Mana · +45% HP & +20 Mood)';
 }
 document.querySelectorAll('#mainBar button[data-mode]').forEach((b) => b.onclick = () => setMode(b.dataset.mode));
 document.querySelectorAll('#roomBar button').forEach((b) => b.onclick = () => {
@@ -194,7 +195,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=29 gothic Court menus
+// ---------------------------------------------------------------- ?v=30 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -358,6 +359,12 @@ function tap(px, py) {
       sim.slap(u);
       view.showTapRipple(Math.floor(u.x), Math.floor(u.z), 0xff6a5a, false);
     }
+    return;
+  }
+  if (mode === 'heal') {
+    if (sim.castHeal(gx, gz)) {
+      view.showTapRipple(tl.x, tl.z, 0x5effc8, false);
+    }
   }
 }
 
@@ -368,7 +375,22 @@ function updateHud() {
   if (!sim) return;
   if ($('lvChip')) $('lvChip').textContent = 'LV ' + sim.level;
   { const lb = document.querySelector('#roomBar [data-room="library"]'); if (lb) lb.hidden = !sim.roomUnlocked('library'); }
+  { const sb = document.querySelector('#roomBar [data-room="shrine"]'); if (sb) sb.hidden = !sim.roomUnlocked('shrine'); }
   if ($('gateChip')) { const multi = sim.gates.length > 1; $('gateChip').hidden = !multi; if (multi) $('gateChip').textContent = '⛩ ' + sim.gatesAlive + '/' + sim.gates.length; }
+  if ($('manaChip')) {
+    const hasMana = sim.level >= 3;
+    $('manaChip').hidden = !hasMana;
+    if (hasMana) $('manaChip').textContent = '✦ ' + Math.floor(sim.mana || 0);
+  }
+  if ($('healBtn')) {
+    const hasHeal = sim.level >= 3;
+    $('healBtn').hidden = !hasHeal;
+    if (hasHeal) {
+      $('healBtn').disabled = (sim.mana || 0) < 30 || (sim.healCooldown || 0) > 0;
+    } else if (mode === 'heal') {
+      setMode('dig');
+    }
+  }
   $('goldChip').textContent = '🪙 ' + Math.floor(sim.gold) + ' / ' + sim.goldCap();
   $('monChip').textContent = '👹 ' + sim.monsters().length + ' / ' + sim.beds();
   $('heartChip').textContent = '♥ ' + Math.max(0, Math.round(sim.heartHp / sim.heartMax * 100)) + '%';
