@@ -658,7 +658,7 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=30 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=31 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');

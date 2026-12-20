@@ -17,6 +17,9 @@
     .tag .hp { width: 30px; height: 5px; background: rgba(0,0,0,.65); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; overflow: hidden; }
     .tag .hp i { display: block; height: 100%; background: #5fd35a; }
     .tag .hp.hero i { background: #5a8cff; }
+    .tag .xp { width: 30px; height: 3px; margin-top: 1px; background: rgba(0,0,0,.65); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; overflow: hidden; }
+    .tag .xp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#e0a82e,#ffd966); }
+    .tag .xp.max i { background: linear-gradient(90deg,#ffd966,#fff4c2,#ffd966); box-shadow: 0 0 3px #ffe58a; }
     .tag .zzz { display: none; font-size: 12px; font-weight: 800; color: #cfe0ff; text-shadow: 0 1px 2px #000; animation: zz 1.6s ease-in-out infinite; }
     @keyframes zz { 0%,100% { transform: translateY(0); opacity: .6 } 50% { transform: translateY(-4px); opacity: 1 } }
     .pop { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 900; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
@@ -63,7 +66,7 @@
     .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
     .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
 
-    /* ===== ?v=30 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
+    /* ===== ?v=31 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
     :root {
       --court-gold: #c59950; --court-gold-light: #ffe0a0; --court-gold-dark: #674323;
       --court-ivory: #f5e6c8; --court-plum: #21121f; --court-burgundy: #651c34;
@@ -325,6 +328,6 @@
       });
     })();
   </script>
-  <script type="module" src="./src/game/play-main.js?v=30"></script>
+  <script type="module" src="./src/game/play-main.js?v=31"></script>
 </body>
 </html>
