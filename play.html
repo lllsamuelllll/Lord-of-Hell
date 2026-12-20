@@ -66,7 +66,7 @@
     .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
     .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
 
-    /* ===== ?v=32 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
+    /* ===== ?v=33 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
     :root {
       --court-gold: #c59950; --court-gold-light: #ffe0a0; --court-gold-dark: #674323;
       --court-ivory: #f5e6c8; --court-plum: #21121f; --court-burgundy: #651c34;
@@ -209,6 +209,11 @@
     #fps { position: fixed; right: 6px; bottom: 2px; font-size: 10px; color: #7fbf6a; z-index: 3; pointer-events: none; opacity: .7; }
     #roomBar button[hidden], #gateChip[hidden] { display: none !important; }
   #roomBar button small { font-size: 8px; white-space: nowrap; }
+    #lvSelect .panel{max-width:360px;width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;box-sizing:border-box}
+    .court-screen #lvGrid.lv-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0;width:100%;box-sizing:border-box}
+    .court-screen #lvGrid.lv-grid button{width:auto!important;min-width:0!important;box-sizing:border-box;margin:0!important;display:block!important;min-height:60px;padding:6px 8px!important;font-size:11px!important;line-height:1.25;text-align:left;border:1px solid #b8913f;background:linear-gradient(#2a1414,#140808)!important;color:#f2d79a;border-radius:6px;overflow:hidden}
+    .court-screen #lvGrid button b{display:block;font-size:13px;color:#ffd76a;margin-bottom:2px}
+    #godChip.god-chip{background:linear-gradient(#ffe48a,#b8862a)!important;color:#2a1600!important;font-weight:800}
 </style>
 </head>
 <body>
@@ -218,7 +223,7 @@
     <div class="chip gold" id="goldChip">🪙 0 / 300</div>
     <div class="chip" id="monChip">👹 0 / 0</div>
     <div class="chip heart" id="heartChip">♥ 100%</div>
-    <div class="chip lv-chip" id="lvChip">LV 1</div>
+    <div class="chip lv-chip" id="lvChip">LV 1</div><div class="chip god-chip" id="godChip" hidden>GOD</div>
     <div class="chip lv-chip" id="gateChip" hidden>⛩ 1/1</div>
     <div class="chip mana" id="manaChip" hidden>✦ 0</div>
     <div class="chip wave" id="waveChip">⚔ 3:00</div>
@@ -261,6 +266,7 @@
       <nav class="throne-actions" aria-label="Main menu">
         <button type="button" id="continueBtn" hidden>CONTINUE</button>
         <button type="button" id="newBtn">NEW GAME</button>
+        <button type="button" id="lvSelBtn">LEVEL SELECT</button>
       </nav>
       <div class="throne-utilities">
         <button type="button" id="titleSoundBtn">SOUND: ON</button>
@@ -302,12 +308,22 @@
         <button type="button" id="muteBtn">SOUND: ON</button>
         <button type="button" id="pauseWallsBtn">LOWERED WALLS</button>
         <button type="button" id="saveBtn">SAVE NOW</button>
+        <button type="button" id="pauseLvBtn">LEVEL SELECT</button>
+        <button type="button" id="pauseGodBtn">GOD MODE: OFF</button>
       </div>
       <div class="court-pair">
         <button type="button" id="menuTitleBtn" class="court-secondary">MAIN MENU</button>
         <a href="./index.html" class="court-btn court-secondary">3D SHOWCASE</a>
       </div>
       <button type="button" id="menuNewBtn" class="court-danger">NEW GAME</button>
+    </div>
+  </div>
+  <div class="overlay-screen court-screen dim hidden" id="lvSelect">
+    <div class="panel">
+      <div class="court-panel-heading"><h1>LEVEL SELECT</h1><p class="sub">Pick any realm</p></div>
+      <div class="lv-grid" id="lvGrid"></div>
+      <button type="button" id="lvGodBtn">GOD MODE: OFF</button>
+      <button type="button" id="lvBackBtn" class="court-secondary">BACK</button>
     </div>
   </div>
   <script>
@@ -328,6 +344,6 @@
       });
     })();
   </script>
-  <script type="module" src="./src/game/play-main.js?v=32"></script>
+  <script type="module" src="./src/game/play-main.js?v=33"></script>
 </body>
 </html>

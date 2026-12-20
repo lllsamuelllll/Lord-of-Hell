@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=32';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=33';
 
 // Soft additive glow halo (same PS2/PSP polish as the approved Skeleton).
 let glowTexCache = null;
@@ -509,7 +509,7 @@ export function createModel(tier = 1) {
         rightArm.rotation.z = -out;
         head.rotation.set(0.08, 0, 0);
       } else if (state === 'attack') {
-        // ?v=32: unmistakable snappy OVERHEAD-DOWN sword chop with leftArm (+X, pointy serrated sword).
+        // ?v=33: unmistakable snappy OVERHEAD-DOWN sword chop with leftArm (+X, pointy serrated sword).
         // rightArm (wide cleaver) stays completely calm & braced low at his side.
         const cyc = ((t * 1.7) % 1 + 1) % 1;
         const ease = (k) => k * k * (3 - 2 * k);

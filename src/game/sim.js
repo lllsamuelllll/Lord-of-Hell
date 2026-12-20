@@ -331,7 +331,7 @@ export class Sim {
   owned(x, z) { const t = this.t(x, z); return t === OWN || t === HEART || t === PORTAL; }
   isSolidTile(x, z) { const t = this.t(x, z); return t === ROCK || t === GOLD || t === BEDROCK; }
   touch() { this.version++; }
-  goldCap() { let c = HEART_CAP; for (let i = 0; i < N * N; i++) if (this.room[i] === 'vault' && this.built[i]) c += VAULT_TILE_CAP; return c; }
+  goldCap() { let c = HEART_CAP; if (this.godMode) return 9999; for (let i = 0; i < N * N; i++) if (this.room[i] === 'vault' && this.built[i]) c += VAULT_TILE_CAP; return c; }
   beds() { let c = 0; for (let i = 0; i < N * N; i++) if (this.room[i] === 'den' && this.built[i]) c++; return c; }
   monsters() { return this.units.filter((u) => u.team === 'ally' && u.kind !== 'nib' && !u.dead); }
   heroes() { return this.units.filter((u) => u.team === 'hero' && !u.dead); }
@@ -627,6 +627,7 @@ export class Sim {
     if (this.over) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    if (this.godMode) { this.gold = 9999; this.mana = this.maxMana || 100; this.healCooldown = 0; }
     if (this.healCooldown > 0) this.healCooldown = Math.max(0, this.healCooldown - dt);
     this.updateMana(dt);
     this.updateWaves();
@@ -678,13 +679,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=32 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=33 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=32) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=33) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
@@ -1020,7 +1021,7 @@ export class Sim {
       if (j.type === 'dig') {
         if (!this.mark[i] || !this.isSolidTile(j.x, j.z)) { u.state = 'idle'; u.job = null; return; }
         const durMult = this.reinforced[i] ? 3.5 : 1;
-        this.work[i] += dt / ((5.5 * durMult) / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        this.work[i] += (this.godMode ? 8 : 1) * dt / ((5.5 * durMult) / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (Math.random() < dt * 3) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: this.tiles[i] === GOLD });
         if (this.work[i] >= 1) {
           const wasGold = this.tiles[i] === GOLD;
@@ -1031,11 +1032,11 @@ export class Sim {
         }
       } else if (j.type === 'claim') {
         if (this.tiles[i] !== DUG) { u.state = 'idle'; u.job = null; return; }
-        this.work[i] += dt / (2.2 / TEMPO);
+        this.work[i] += (this.godMode ? 8 : 1) * dt / (2.2 / TEMPO);
         if (this.work[i] >= 1) { this.tiles[i] = OWN; this.work[i] = 0; this.claimMark[i] = 0; this.touch(); u.state = 'idle'; u.job = null; }
       } else if (j.type === 'build') {
         if (!this.room[i] || this.built[i]) { u.state = 'idle'; u.job = null; return; }
-        this.work[i] += dt / (6 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        this.work[i] += (this.godMode ? 8 : 1) * dt / (6 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (this.work[i] >= 1) {
           this.built[i] = 1; this.work[i] = 0; this.touch();
           this.pop(j.x + 0.5, j.z + 0.5, ROOM_NAME[this.room[i]] + ' built', '#bff5c8');
@@ -1044,7 +1045,7 @@ export class Sim {
         }
       } else if (j.type === 'reinforce') {
         if (this.tiles[i] !== ROCK || this.reinforced[i] || this.mark[i]) { u.state = 'idle'; u.job = null; return; }
-        this.work[i] += dt / (2.4 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
+        this.work[i] += (this.godMode ? 8 : 1) * dt / (2.4 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (Math.random() < dt * 2.5) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: false });
         if (this.work[i] >= 1) {
           this.reinforced[i] = 1; this.work[i] = 0; this.touch();

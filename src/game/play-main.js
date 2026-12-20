@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=32';
-import { Renderer3D } from './render3d.js?v=32';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=33';
+import { Renderer3D } from './render3d.js?v=33';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -104,6 +104,8 @@ function loadSaved() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) r
 function startGame(saved, levelNum = 1) {
   try {
     try { bindSim(new Sim(saved || null, levelNum)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null, levelNum)); }
+    sim.godMode = godMode; if (godMode) sim.gold = 9999;
+    $('lvSelect').classList.add('hidden');
     view.reset();
     $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
     paused = false;
@@ -116,6 +118,24 @@ function startGame(saved, levelNum = 1) {
     console.error(err);
   }
 }
+let godMode = false; try { godMode = localStorage.getItem('loh-god') === '1'; } catch (e) {}
+function syncGod() {
+  const t = 'GOD MODE: ' + (godMode ? 'ON' : 'OFF');
+  ['lvGodBtn', 'pauseGodBtn'].forEach((id) => { if ($(id)) $(id).textContent = t; });
+  if ($('godChip')) $('godChip').hidden = !(godMode && sim);
+}
+function setGod(on) { godMode = on; try { localStorage.setItem('loh-god', on ? '1' : '0'); } catch (e) {} if (sim) sim.godMode = on; syncGod(); }
+(function buildLvGrid() {
+  const g = $('lvGrid');
+  LEVELS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.lv = i + 1; b.innerHTML = '<b>LV ' + (i + 1) + '</b>' + c.name; b.onclick = () => startGame(null, i + 1); g.appendChild(b); });
+})();
+function openLvSelect() { $('lvSelect').classList.remove('hidden'); syncGod(); }
+$('lvSelBtn').onclick = openLvSelect;
+$('pauseLvBtn').onclick = () => { $('menu').classList.add('hidden'); openLvSelect(); };
+$('lvGodBtn').onclick = () => setGod(!godMode);
+$('pauseGodBtn').onclick = () => setGod(!godMode);
+$('lvBackBtn').onclick = () => { $('lvSelect').classList.add('hidden'); if (sim && !sim.over && $('title').classList.contains('hidden')) { $('menu').classList.remove('hidden'); } };
+syncGod();
 $('newBtn').addEventListener('click', () => startGame(null, 1));
 $('continueBtn').addEventListener('click', () => startGame(loadSaved()));
 if ($('nextLevelBtn')) $('nextLevelBtn').addEventListener('click', () => {
@@ -195,7 +215,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=32 gothic Court menus
+// ---------------------------------------------------------------- ?v=33 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -374,6 +394,7 @@ function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':'
 function updateHud() {
   if (!sim) return;
   if ($('lvChip')) $('lvChip').textContent = 'LV ' + sim.level;
+  if ($('godChip')) $('godChip').hidden = !sim.godMode;
   { const lb = document.querySelector('#roomBar [data-room="library"]'); if (lb) lb.hidden = !sim.roomUnlocked('library'); }
   { const sb = document.querySelector('#roomBar [data-room="shrine"]'); if (sb) sb.hidden = !sim.roomUnlocked('shrine'); }
   if ($('gateChip')) { const multi = sim.gates.length > 1; $('gateChip').hidden = !multi; if (multi) $('gateChip').textContent = '⛩ ' + sim.gatesAlive + '/' + sim.gates.length; }
