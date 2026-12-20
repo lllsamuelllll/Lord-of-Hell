@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=21).
+// Lord of Hell — playable 3D renderer (?v=22).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=21';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=21';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=21';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=21';
-import { createBuildScaffold } from '../models/rooms.js?v=21';
-import { glowSprite } from '../models/hero-common.js?v=21';
-import { createModel as createNib } from '../models/nib.js?v=21';
-import { createModel as createGoblin } from '../models/goblin.js?v=21';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=21';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=21';
-import { createModel as createWisp } from '../models/wisp.js?v=21';
-import { createModel as createWarlock } from '../models/warlock.js?v=21';
-import { createModel as createGnasher } from '../models/gnasher.js?v=21';
-import { createModel as createScout } from '../models/scout.js?v=21';
-import { createModel as createKnight } from '../models/knight.js?v=21';
-import { createModel as createMarshal } from '../models/marshal.js?v=21';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=21';
+import { buildEnvironment } from '../environment.js?v=22';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=22';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=22';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=22';
+import { createBuildScaffold } from '../models/rooms.js?v=22';
+import { glowSprite } from '../models/hero-common.js?v=22';
+import { createModel as createNib } from '../models/nib.js?v=22';
+import { createModel as createGoblin } from '../models/goblin.js?v=22';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=22';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=22';
+import { createModel as createWisp } from '../models/wisp.js?v=22';
+import { createModel as createWarlock } from '../models/warlock.js?v=22';
+import { createModel as createGnasher } from '../models/gnasher.js?v=22';
+import { createModel as createScout } from '../models/scout.js?v=22';
+import { createModel as createKnight } from '../models/knight.js?v=22';
+import { createModel as createMarshal } from '../models/marshal.js?v=22';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=22';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -99,39 +99,53 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR — dark weathered charcoal-slate flagstones, asymmetric chiseled slabs, corner rivets
+  // 1. CLAIMED FLOOR (?v=22) — ONE large beveled gothic charcoal-slate flagstone per tile
   const [cf, cb] = pair();
   {
     const g = cf.getContext('2d'), b = cb.getContext('2d');
-    g.fillStyle = '#16171c'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#181818'; b.fillRect(0, 0, S, S);
-    const lo = hex('#3c3e47'), hi = hex('#5a5d69'), warm = hex('#5e5850');
-    const rnd = rngFor(31);
-    const cols = [[0, 176, 330, 512], [0, 150, 318, 512], [0, 196, 352, 512]];
-    const rows = [0, 160, 344, 512];
-    for (let r = 0; r < 3; r++) {
-      const y0 = rows[r], y1 = rows[r + 1];
-      const xs = cols[r];
-      for (let c = 0; c < xs.length - 1; c++) {
-        const x = xs[c] + 5, y = y0 + 5, w = xs[c + 1] - xs[c] - 10, h = y1 - y0 - 10;
-        let col = mix(lo, hi, rnd());
-        if (rnd() > 0.72) col = mix(hex(col), warm, 0.45);
-        g.fillStyle = col; g.fillRect(x, y, w, h);
-        // mottled weathering patches
-        for (let k = 0; k < 5; k++) {
-          g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,250,235,0.05)';
-          g.beginPath(); g.ellipse(x + rnd() * w, y + rnd() * h, 12 + rnd() * 30, 8 + rnd() * 20, rnd() * 3, 0, 7); g.fill();
-        }
-        bevel(g, b, x, y, w, h, 5);
-        // subtle chiseled inner trim
-        g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 2; g.strokeRect(x + 14, y + 14, w - 28, h - 28);
-        g.strokeStyle = 'rgba(220,222,232,0.07)'; g.lineWidth = 1.5; g.strokeRect(x + 16, y + 16, w - 30, h - 30);
-      }
+    // recessed dark mortar seam around the perimeter
+    g.fillStyle = '#101116'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#101010'; b.fillRect(0, 0, S, S);
+    const M = 16; // seam width
+    const x0 = M, y0 = M, x1 = S - M, y1 = S - M;
+    // slab body: deep charcoal-slate, slightly lighter toward the upper-left
+    const grd = g.createLinearGradient(x0, y0, x1, y1);
+    grd.addColorStop(0, '#343742'); grd.addColorStop(0.45, '#2d303a'); grd.addColorStop(1, '#262831');
+    g.fillStyle = grd; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    // subtle mottled weathering
+    const rnd = rngFor(41);
+    for (let k = 0; k < 26; k++) {
+      const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), rr = 18 + rnd() * 46;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(12,12,16,0.10)' : 'rgba(120,124,140,0.05)';
+      g.beginPath(); g.ellipse(px, py, rr, rr * (0.5 + rnd() * 0.5), rnd() * 3, 0, 7); g.fill();
     }
-    // corner iron rivets at slab intersections
-    for (const [x, y] of [[8, 8], [176, 8], [330, 8], [504, 8], [8, 160], [150, 160], [318, 160], [504, 160], [8, 344], [196, 344], [352, 344], [504, 344], [8, 504], [504, 504]]) rivet(g, b, x, y, 5.5);
-    cracks(g, b, 77, 7, 40);
-    grain(g, b, 101, 5200, 0.16);
+    // crisp chiseled outer bevel: lit upper/left faces, shadowed lower/right faces
+    const bw = 18;
+    const quad = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+    quad([[x0, y0], [x1, y0], [x1 - bw, y0 + bw], [x0 + bw, y0 + bw]], 'rgba(150,156,176,0.30)');
+    quad([[x0, y0], [x0 + bw, y0 + bw], [x0 + bw, y1 - bw], [x0, y1]], 'rgba(128,134,154,0.20)');
+    quad([[x1, y0], [x1, y1], [x1 - bw, y1 - bw], [x1 - bw, y0 + bw]], 'rgba(0,0,0,0.34)');
+    quad([[x0, y1], [x0 + bw, y1 - bw], [x1 - bw, y1 - bw], [x1, y1]], 'rgba(0,0,0,0.46)');
+    // thin specular highlight line along the lit bevel ridge
+    g.strokeStyle = 'rgba(196,202,222,0.28)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x0 + 1, y1 - 4); g.lineTo(x0 + 1, y0 + 1); g.lineTo(x1 - 4, y0 + 1); g.stroke();
+    // delicate asymmetric chiseled corner notch (breaks symmetry so rotations read as hand-laid)
+    g.fillStyle = 'rgba(10,10,14,0.35)';
+    g.beginPath(); g.moveTo(x0 + bw + 6, y0 + bw + 6); g.lineTo(x0 + bw + 34, y0 + bw + 6); g.lineTo(x0 + bw + 6, y0 + bw + 34); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(170,176,196,0.16)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x0 + bw + 34, y0 + bw + 6); g.lineTo(x0 + bw + 6, y0 + bw + 34); g.stroke();
+    // bump: raised slab with sloped bevel
+    b.fillStyle = '#dcdcdc'; b.fillRect(x0, y0, x1 - x0, y1 - y0);
+    b.fillStyle = '#909090'; b.fillRect(x0, y0, x1 - x0, 5); b.fillRect(x0, y0, 5, y1 - y0);
+    b.fillStyle = '#8a8a8a'; b.fillRect(x0, y1 - 5, x1 - x0, 5); b.fillRect(x1 - 5, y0, 5, y1 - y0);
+    // delicate micro-grain (no cracks)
+    for (let k = 0; k < 5200; k++) {
+      const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), d = rnd() > 0.5;
+      g.fillStyle = d ? 'rgba(0,0,0,0.07)' : 'rgba(200,204,220,0.05)';
+      g.fillRect(px, py, 1.4, 1.4);
+      b.fillStyle = d ? 'rgba(90,90,90,0.18)' : 'rgba(255,255,255,0.14)';
+      b.fillRect(px, py, 1.4, 1.4);
+    }
   }
 
   // 2. DUG EARTH — matte dark cavern soil, pebbled grit, micro-stones
@@ -249,180 +263,88 @@ function buildTextures() {
     }
   }
 
-  // 6. DEN / LAIR — crimson rug with gold-embroidered trim over charcoal-slate stone border
+  // 6. DEN / LAIR (?v=22) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
   const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
-    g.drawImage(cf, 0, 0); b.drawImage(cb, 0, 0);
-    const B = 64; // stone border width
-    // rug shadow on stone
-    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(B - 4, B - 2, S - 2 * B + 12, S - 2 * B + 12);
-    g.fillStyle = '#6e1420'; g.fillRect(B, B, S - 2 * B, S - 2 * B);
-    // woven texture
+    g.fillStyle = '#5a0f1a'; g.fillRect(0, 0, S, S);
     const rnd = rngFor(701);
-    for (let y = B; y < S - B; y += 4) { g.fillStyle = (y / 4) % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(255,120,120,0.05)'; g.fillRect(B, y, S - 2 * B, 2); }
-    for (let x = B; x < S - B; x += 4) { g.fillStyle = (x / 4) % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,140,120,0.035)'; g.fillRect(x, B, 2, S - 2 * B); }
-    for (let k = 0; k < 400; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(40,4,8,0.18)' : 'rgba(170,50,60,0.12)'; g.fillRect(B + rnd() * (S - 2 * B), B + rnd() * (S - 2 * B), 3, 2); }
-    // subtle central medallion
-    g.strokeStyle = 'rgba(190,140,60,0.22)'; g.lineWidth = 4;
-    g.beginPath(); g.arc(S / 2, S / 2, 90, 0, 7); g.stroke();
-    g.beginPath(); g.arc(S / 2, S / 2, 60, 0, 7); g.stroke();
-    // gold embroidered trim
-    const gold = (lw, inset, col) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(inset, inset, S - 2 * inset, S - 2 * inset); };
-    gold(9, B + 12, '#a87a26'); gold(4, B + 12, '#e2b24c');
-    gold(3, B + 28, '#c99838');
-    // embroidered corner flourishes
-    for (const [cx, cy, sx, sy] of [[B + 12, B + 12, 1, 1], [S - B - 12, B + 12, -1, 1], [B + 12, S - B - 12, 1, -1], [S - B - 12, S - B - 12, -1, -1]]) {
-      g.fillStyle = '#e2b24c'; g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.restore();
-      g.fillStyle = '#6e1420'; g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4); g.fillRect(-4, -4, 8, 8); g.restore();
-      g.strokeStyle = '#d8a840'; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(cx + sx * 26, cy + sy * 8); g.quadraticCurveTo(cx + sx * 30, cy + sy * 30, cx + sx * 8, cy + sy * 26); g.stroke();
-    }
-    // corner stone posts on the slate border
-    for (const [cx, cy] of [[32, 32], [S - 32, 32], [32, S - 32], [S - 32, S - 32]]) {
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(cx - 20, cy - 18, 44, 44);
-      g.fillStyle = '#3a3d46'; g.fillRect(cx - 22, cy - 22, 44, 44);
-      bevel(g, null, cx - 22, cy - 22, 44, 44, 5);
-      g.fillStyle = '#4a4d57'; g.fillRect(cx - 14, cy - 14, 28, 28);
-    }
-    b.fillStyle = '#e0e0e0'; b.fillRect(B, B, S - 2 * B, S - 2 * B);
-    b.fillStyle = '#f4f4f4'; for (const [cx, cy] of [[32, 32], [S - 32, 32], [32, S - 32], [S - 32, S - 32]]) b.fillRect(cx - 22, cy - 22, 44, 44);
+    for (let y = 0; y < S; y += 6) { g.fillStyle = (y / 6) % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(200,90,100,0.05)'; g.fillRect(0, y, S, 3); }
+    for (let x = 0; x < S; x += 6) { g.fillStyle = (x / 6) % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(210,100,100,0.035)'; g.fillRect(x, 0, 3, S); }
+    for (let k = 0; k < 900; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(30,2,6,0.20)' : 'rgba(190,60,70,0.10)'; g.fillRect(rnd() * S, rnd() * S, 3, 2); }
+    b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 7. HATCHERY — dark cavern soil with tufts of golden straw, weathered timber curb border
+  // 7. HATCHERY (?v=22) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
   const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
-    g.drawImage(df, 0, 0); b.drawImage(db, 0, 0);
+    g.fillStyle = '#2a2017'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
     const rnd = rngFor(808);
-    const tuft = (cx, cy, s) => {
-      b.fillStyle = '#b8b8b8'; b.beginPath(); b.ellipse(cx, cy, 46 * s, 36 * s, 0, 0, 7); b.fill();
-      for (let k = 0; k < 46; k++) {
-        const a = rnd() * Math.PI * 2, len = (22 + rnd() * 30) * s;
-        const x0 = cx + (rnd() - 0.5) * 16 * s, y0 = cy + (rnd() - 0.5) * 12 * s;
-        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 4;
-        g.beginPath(); g.moveTo(x0 + 2, y0 + 2); g.lineTo(x0 + Math.cos(a) * len + 2, y0 + Math.sin(a) * len * 0.8 + 2); g.stroke();
-        const v = rnd();
-        g.strokeStyle = v > 0.66 ? '#d8b25a' : v > 0.33 ? '#b8903e' : '#8e6c2a'; g.lineWidth = 2.6;
-        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len * 0.8); g.stroke();
-      }
-    };
-    for (const [cx, cy] of [[150, 150], [360, 140], [250, 260], [140, 370], [370, 360]]) tuft(cx, cy, 1);
-    for (const [cx, cy] of [[256, 90], [90, 256], [420, 256], [256, 420]]) tuft(cx, cy, 0.7);
-    // loose straw
-    for (let i = 0; i < 70; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI, len = 14 + rnd() * 26; g.strokeStyle = rnd() > 0.5 ? 'rgba(200,160,80,0.7)' : 'rgba(150,115,50,0.7)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); }
-    // timber curb border
-    const T = 40;
-    const wood = (x, y, w, h, horiz) => {
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 4, y + 5, w, h);
-      const grd = horiz ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
-      grd.addColorStop(0, '#6a4a2c'); grd.addColorStop(0.5, '#553a22'); grd.addColorStop(1, '#3a2616');
-      g.fillStyle = grd; g.fillRect(x, y, w, h);
-      g.strokeStyle = 'rgba(20,10,4,0.4)'; g.lineWidth = 1.6;
-      for (let k = 0; k < 4; k++) { g.beginPath(); if (horiz) { const yy = y + 6 + k * 8; g.moveTo(x, yy); g.bezierCurveTo(x + w * 0.3, yy + 3, x + w * 0.6, yy - 3, x + w, yy); } else { const xx = x + 6 + k * 8; g.moveTo(xx, y); g.bezierCurveTo(xx + 3, y + h * 0.3, xx - 3, y + h * 0.6, xx, y + h); } g.stroke(); }
-      b.fillStyle = '#e6e6e6'; b.fillRect(x, y, w, h);
-    };
-    wood(0, 0, S, T, true); wood(0, S - T, S, T, true); wood(0, 0, T, S, false); wood(S - T, 0, T, S, false);
-    for (const [cx, cy] of [[20, 20], [S - 20, 20], [20, S - 20], [S - 20, S - 20]]) { g.fillStyle = '#74502f'; g.fillRect(cx - 22, cy - 22, 44, 44); bevel(g, b, cx - 22, cy - 22, 44, 44, 4); rivet(g, null, cx, cy, 5, '#3a3028'); }
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 46;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(14,10,7,0.34)' : 'rgba(62,48,34,0.24)';
+      g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 220; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 6;
+      g.fillStyle = 'rgba(0,0,0,0.40)'; g.beginPath(); g.ellipse(x + 1.2, y + 1.5, r, r * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = rnd() > 0.5 ? '#3e342a' : '#241e18'; g.beginPath(); g.ellipse(x, y, r, r * 0.8, rnd() * 3, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI, len = 16 + rnd() * 30, v = rnd();
+      g.strokeStyle = 'rgba(0,0,0,0.30)'; g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(x + 1.5, y + 1.5); g.lineTo(x + Math.cos(a) * len + 1.5, y + Math.sin(a) * len + 1.5); g.stroke();
+      g.strokeStyle = v > 0.66 ? 'rgba(216,178,90,0.85)' : v > 0.33 ? 'rgba(184,144,62,0.8)' : 'rgba(142,108,42,0.8)'; g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    grain(g, b, 909, 6000, 0.18);
   }
 
-  // 8. TRAINING ROOM — dark charcoal battle stone, inlaid concentric bronze target rings, radial crossbars, riveted corner plates
+  // 8. TRAINING ROOM (?v=22) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
   const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
-    g.drawImage(cf, 0, 0); b.drawImage(cb, 0, 0);
-    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 0, S, S);
-    const C = S / 2;
-    const bronze = (r, lw) => {
-      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = lw + 3; g.beginPath(); g.arc(C + 2, C + 2, r, 0, 7); g.stroke();
-      g.strokeStyle = '#6e4e22'; g.lineWidth = lw; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke();
-      g.strokeStyle = '#b98a42'; g.lineWidth = lw * 0.55; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke();
-      g.strokeStyle = '#e0b366'; g.lineWidth = lw * 0.18; g.beginPath(); g.arc(C, C, r - lw * 0.2, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
-      b.strokeStyle = '#f0f0f0'; b.lineWidth = lw; b.beginPath(); b.arc(C, C, r, 0, 7); b.stroke();
-    };
-    // radial crossbars (under rings)
-    for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2;
-      g.save(); g.translate(C, C); g.rotate(a);
-      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(40, -9, 206, 22);
-      g.fillStyle = '#7a5828'; g.fillRect(36, -11, 206, 22);
-      g.fillStyle = '#b98a42'; g.fillRect(36, -8, 206, 10);
-      g.fillStyle = '#e0b366'; g.fillRect(36, -8, 206, 3);
-      b.fillStyle = '#eeeeee'; b.fillRect(36, -11, 206, 22);
-      g.restore();
+    g.fillStyle = '#23252c'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#b0b0b0'; b.fillRect(0, 0, S, S);
+    const rnd = rngFor(515);
+    for (let k = 0; k < 40; k++) {
+      const px = rnd() * S, py = rnd() * S, rr = 20 + rnd() * 50;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(8,8,12,0.12)' : 'rgba(130,134,150,0.05)';
+      g.beginPath(); g.ellipse(px, py, rr, rr * 0.6, rnd() * 3, 0, 7); g.fill();
     }
-    bronze(196, 16); bronze(112, 14);
-    // center hub
-    g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(C + 2, C + 2, 40, 0, 7); g.fill();
-    g.fillStyle = '#7a5828'; g.beginPath(); g.arc(C, C, 40, 0, 7); g.fill();
-    g.fillStyle = '#2e3038'; g.beginPath(); g.arc(C, C, 28, 0, 7); g.fill();
-    g.strokeStyle = '#c9984e'; g.lineWidth = 4; g.beginPath(); g.arc(C, C, 28, 0, 7); g.stroke();
-    b.fillStyle = '#f0f0f0'; b.beginPath(); b.arc(C, C, 40, 0, 7); b.fill();
-    // riveted corner plates
-    for (const [cx, cy] of [[44, 44], [S - 44, 44], [44, S - 44], [S - 44, S - 44]]) {
-      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(cx - 28, cy - 26, 62, 62);
-      g.fillStyle = '#33363e'; g.fillRect(cx - 31, cy - 31, 62, 62);
-      g.strokeStyle = '#5a5e68'; g.lineWidth = 3; g.strokeRect(cx - 31, cy - 31, 62, 62);
-      bevel(g, b, cx - 31, cy - 31, 62, 62, 4);
-      for (const [ox, oy] of [[-19, -19], [19, -19], [-19, 19], [19, 19]]) rivet(g, b, cx + ox, cy + oy, 5);
-      rivet(g, b, cx, cy, 6, '#7a5a2c');
+    g.lineWidth = 2;
+    for (let k = 0; k < 26; k++) {
+      const px = rnd() * S, py = rnd() * S, a = rnd() * Math.PI, len = 20 + rnd() * 40;
+      g.strokeStyle = 'rgba(170,172,186,0.07)'; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len); g.stroke();
     }
+    grain(g, b, 616, 6500, 0.14);
   }
 
-  // 9. VAULT / TREASURY — gold-trimmed glossy dark obsidian panels, gleaming inlaid coin pockets
+  // 9. VAULT / TREASURY (?v=22) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
   const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
-    g.fillStyle = '#0a0a0e'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#303030'; b.fillRect(0, 0, S, S);
-    const goldBar = (x, y, w, h) => {
-      const horiz = w > h;
-      const grd = horiz ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
-      grd.addColorStop(0, '#8a6420'); grd.addColorStop(0.3, '#e8bc52'); grd.addColorStop(0.55, '#f6d878'); grd.addColorStop(0.8, '#b98a2c'); grd.addColorStop(1, '#6e4e16');
-      g.fillStyle = grd; g.fillRect(x, y, w, h);
-      b.fillStyle = '#ffffff'; b.fillRect(x, y, w, h);
-    };
-    const T = 34;
-    goldBar(0, 0, S, T); goldBar(0, S - T, S, T); goldBar(0, 0, T, S); goldBar(S - T, 0, T, S);
-    // obsidian panels (2x2) with gold seams
-    const inner0 = T + 6, mid = S / 2, gap = 9;
-    const panel = (x, y, w, h) => {
-      const grd = g.createLinearGradient(x, y, x + w, y + h);
-      grd.addColorStop(0, '#1c1d26'); grd.addColorStop(0.5, '#101117'); grd.addColorStop(1, '#1a1b23');
-      g.fillStyle = grd; g.fillRect(x, y, w, h);
-      // glossy diagonal sheen
-      g.fillStyle = 'rgba(170,180,215,0.06)'; g.beginPath(); g.moveTo(x, y + h * 0.7); g.lineTo(x + w * 0.7, y); g.lineTo(x + w, y); g.lineTo(x, y + h); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(200,205,230,0.10)'; g.lineWidth = 3; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
-      b.fillStyle = '#c8c8c8'; b.fillRect(x, y, w, h);
-    };
-    const pw = mid - gap / 2 - inner0;
-    goldBar(inner0 - 4, mid - gap / 2 - 2, S - 2 * inner0 + 8, gap + 4);
-    goldBar(mid - gap / 2 - 2, inner0 - 4, gap + 4, S - 2 * inner0 + 8);
-    panel(inner0, inner0, pw, pw); panel(mid + gap / 2, inner0, pw, pw);
-    panel(inner0, mid + gap / 2, pw, pw); panel(mid + gap / 2, mid + gap / 2, pw, pw);
-    // inlaid coin pockets
+    const grd = g.createLinearGradient(0, 0, S, S);
+    grd.addColorStop(0, '#1a1b24'); grd.addColorStop(0.5, '#111219'); grd.addColorStop(1, '#181922');
+    g.fillStyle = grd; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#b8b8b8'; b.fillRect(0, 0, S, S);
+    g.fillStyle = 'rgba(170,180,215,0.06)'; g.beginPath(); g.moveTo(0, S * 0.7); g.lineTo(S * 0.7, 0); g.lineTo(S, 0); g.lineTo(0, S); g.closePath(); g.fill();
     const coin = (cx, cy, r) => {
-      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(cx + 2, cy + 3, r, r * 0.8, 0, 0, 7); g.fill();
-      const grd = g.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-      grd.addColorStop(0, '#ffe9a0'); grd.addColorStop(0.55, '#e0b040'); grd.addColorStop(1, '#8a6018');
-      g.fillStyle = grd; g.beginPath(); g.ellipse(cx, cy, r, r * 0.82, 0, 0, 7); g.fill();
-      g.strokeStyle = '#7a5414'; g.lineWidth = 1.8; g.beginPath(); g.ellipse(cx, cy, r * 0.66, r * 0.52, 0, 0, 7); g.stroke();
-      b.fillStyle = '#ffffff'; b.beginPath(); b.ellipse(cx, cy, r, r * 0.82, 0, 0, 7); b.fill();
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        const x = cx + ox, y = cy + oy;
+        g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + 1.5, y + 2, r * 1.25, r * 1.05, 0, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(168,124,40,0.55)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r * 1.2, r, 0, 0, 7); g.stroke();
+        const cg = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+        cg.addColorStop(0, '#f2d27a'); cg.addColorStop(0.55, '#c79a38'); cg.addColorStop(1, '#7a5614');
+        g.fillStyle = cg; g.beginPath(); g.ellipse(x, y, r, r * 0.82, 0, 0, 7); g.fill();
+        b.fillStyle = '#6a6a6a'; b.beginPath(); b.ellipse(x, y, r * 1.2, r, 0, 0, 7); b.fill();
+      }
     };
-    const pocket = (cx, cy) => {
-      g.fillStyle = '#07070a'; g.beginPath(); g.ellipse(cx, cy, 62, 46, 0, 0, 7); g.fill();
-      g.strokeStyle = '#a87c28'; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, cy, 62, 46, 0, 0, 7); g.stroke();
-      b.fillStyle = '#505050'; b.beginPath(); b.ellipse(cx, cy, 62, 46, 0, 0, 7); b.fill();
-      for (const [ox, oy, r] of [[-26, 8, 19], [4, 14, 20], [28, 4, 18], [-12, -10, 19], [16, -12, 18], [0, 0, 21]]) coin(cx + ox, cy + oy, r);
-    };
-    pocket(inner0 + pw * 0.5, inner0 + pw * 0.5);
-    pocket(mid + gap / 2 + pw * 0.5, mid + gap / 2 + pw * 0.5);
-    // small coin stacks in the other panels
-    for (const [cx, cy] of [[mid + gap / 2 + pw * 0.5, inner0 + pw * 0.5], [inner0 + pw * 0.5, mid + gap / 2 + pw * 0.5]]) {
-      coin(cx - 22, cy + 10, 20); coin(cx + 20, cy + 14, 20); coin(cx, cy - 16, 20); coin(cx + 2, cy + 2, 18);
-    }
-    // corner studs on gold frame
-    for (const [cx, cy] of [[T / 2, T / 2], [S - T / 2, T / 2], [T / 2, S - T / 2], [S - T / 2, S - T / 2]]) rivet(g, b, cx, cy, 7, '#caa04a');
+    const rnd = rngFor(909);
+    for (let k = 0; k < 5; k++) coin(rnd() * S, rnd() * S, 7 + rnd() * 4);
+    grain(g, b, 717, 4000, 0.08);
   }
 
   return {
@@ -894,15 +816,15 @@ export class Renderer3D {
 
     // --- CLAIMED DUNGEON FLAGSTONES
     const ownMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, bumpScale: 0.07, roughness: 0.72, metalness: 0.06,
+      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, bumpScale: 0.09, roughness: 0.6, metalness: 0.08,
     });
     const own = mk(this.terrainGroup, buckets.own, ownMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
       const yOff = (hash(i * 5.7) - 0.5) * 0.018;
-      d.position.set(wx(x + 0.5), -0.04 + yOff, wz(z + 0.5)); d.rotation.set(0, 0, 0);
+      d.position.set(wx(x + 0.5), -0.04 + yOff, wz(z + 0.5)); d.rotation.set(0, ((x * 7 + z * 13) & 3) * Math.PI / 2, 0);
       d.scale.set(TILE - 0.05, 0.16, TILE - 0.05);
     }, false);
-    if (own) buckets.own.forEach((i, k) => own.setColorAt(k, new THREE.Color([0xffffff, 0xf0ece6, 0xe6e6ea, 0xf6f0e4][Math.floor(hash(i * 1.9) * 4)])));
+    if (own) buckets.own.forEach((i, k) => { const t = 0.9 + hash(i * 3.7 + 1.3) * 0.12; own.setColorAt(k, new THREE.Color(t, t, t * (0.985 + hash(i * 1.1) * 0.03))); });
 
     // --- THEMED ROOM FLOORS (Den, Hatchery, Training, Vault)
     const addRoomFloor = (list, texPair, rough, metal) => {
@@ -913,13 +835,157 @@ export class Renderer3D {
       mk(this.terrainGroup, list, mat, (i, d) => {
         const x = i % N, z = Math.floor(i / N);
         d.position.set(wx(x + 0.5), -0.035, wz(z + 0.5)); d.rotation.set(0, 0, 0);
-        d.scale.set(TILE - 0.04, 0.17, TILE - 0.04);
+        d.scale.set(TILE + 0.01, 0.17, TILE + 0.01);
       }, false);
     };
     addRoomFloor(buckets.den, this.tex.den, 0.86, 0.04);
     addRoomFloor(buckets.hatchery, this.tex.hatchery, 0.92, 0.02);
     addRoomFloor(buckets.train, this.tex.train, 0.78, 0.12);
     addRoomFloor(buckets.vault, this.tex.vault, 0.32, 0.45);
+
+
+    // --- ?v=22 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
+    {
+      const isSame = (x, z, type) => {
+        if (x < 0 || z < 0 || x >= N || z >= N) return false;
+        const j = z * N + x;
+        return sim.room[j] === type && !!sim.built[j];
+      };
+      const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const boxG = new THREE.BoxGeometry(1, 1, 1);
+      const place = (parent, geo, mat, list, fn) => {
+        if (!list.length) return;
+        const m = new THREE.InstancedMesh(geo, mat, list.length);
+        m.receiveShadow = true; m.castShadow = false;
+        list.forEach((e, k) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); fn(e, dummy); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); });
+        parent.add(m);
+      };
+      // outer perimeter edges: {i, x, z, dx, dz}
+      const edgesOf = (list, type) => {
+        const out = [];
+        for (const i of list) {
+          const x = i % N, z = Math.floor(i / N);
+          for (const [dx, dz] of DIRS) if (!isSame(x + dx, z + dz, type)) out.push({ i, x, z, dx, dz });
+        }
+        return out;
+      };
+      // outer corners (convex: two adjacent outer edges) and concave corners
+      const cornersOf = (list, type) => {
+        const conv = [], conc = [];
+        for (const i of list) {
+          const x = i % N, z = Math.floor(i / N);
+          for (const dx of [1, -1]) for (const dz of [1, -1]) {
+            const a = !isSame(x + dx, z, type), b = !isSame(x, z + dz, type);
+            if (a && b) conv.push({ x, z, dx, dz });
+            else if (!a && !b && !isSame(x + dx, z + dz, type)) conc.push({ x, z, dx, dz });
+          }
+        }
+        return { conv, conc };
+      };
+      const addStrip = (list, inset, w, h, yBase, mat, lenAdd = 0) => {
+        place(this.terrainGroup, boxG, mat, list, (e, d) => {
+          const along = e.dz !== 0; // edge runs along X
+          const cx = wx(e.x + 0.5) + (along ? 0 : e.dx * (TILE / 2 - inset));
+          const cz = wz(e.z + 0.5) + (along ? e.dz * (TILE / 2 - inset) : 0);
+          d.position.set(cx, yBase + h / 2, cz);
+          if (along) d.scale.set(TILE + lenAdd, h, w); else d.scale.set(w, h, TILE + lenAdd);
+        });
+      };
+      const addCorners = (corners, inset, size, h, yBase, mat, lenAdd = 0) => {
+        place(this.terrainGroup, boxG, mat, corners, (c, d) => {
+          d.position.set(wx(c.x + 0.5) + c.dx * (TILE / 2 - inset), yBase + h / 2, wz(c.z + 0.5) + c.dz * (TILE / 2 - inset));
+          d.scale.set(size + lenAdd, h, size + lenAdd);
+        });
+      };
+      const FY = 0.05; // room floor top surface
+
+      // HATCHERY — weathered timber curb rails only on outer perimeter
+      if (buckets.hatchery.length) {
+        const wood = new THREE.MeshStandardMaterial({ color: 0x5a3d24, roughness: 0.85 });
+        const woodTop = new THREE.MeshStandardMaterial({ color: 0x74502f, roughness: 0.8 });
+        const edges = edgesOf(buckets.hatchery, 'hatchery');
+        const { conv, conc } = cornersOf(buckets.hatchery, 'hatchery');
+        addStrip(edges, 0.09, 0.17, 0.12, FY, wood, 0.02);
+        addStrip(edges, 0.09, 0.11, 0.025, FY + 0.12, woodTop, 0.02);
+        addCorners([...conv, ...conc], 0.09, 0.24, 0.16, FY, wood);
+      }
+      // VAULT — hammered-gold beveled trim only on outer perimeter
+      if (buckets.vault.length) {
+        const gold = new THREE.MeshStandardMaterial({ color: 0xd4a53a, roughness: 0.32, metalness: 0.85 });
+        const goldTop = new THREE.MeshStandardMaterial({ color: 0xf0c860, roughness: 0.25, metalness: 0.9 });
+        const edges = edgesOf(buckets.vault, 'vault');
+        const { conv, conc } = cornersOf(buckets.vault, 'vault');
+        addStrip(edges, 0.075, 0.14, 0.06, FY, gold, 0.02);
+        addStrip(edges, 0.075, 0.07, 0.018, FY + 0.06, goldTop, 0.02);
+        addCorners([...conv, ...conc], 0.075, 0.2, 0.085, FY, gold);
+      }
+      // DEN — stone border + gold-embroidered trim only on outer perimeter of the rug
+      if (buckets.den.length) {
+        const stone = new THREE.MeshStandardMaterial({ color: 0x3b3e48, roughness: 0.8 });
+        const gold = new THREE.MeshStandardMaterial({ color: 0xd9ab45, roughness: 0.38, metalness: 0.75 });
+        const edges = edgesOf(buckets.den, 'den');
+        const { conv, conc } = cornersOf(buckets.den, 'den');
+        addStrip(edges, 0.06, 0.12, 0.07, FY, stone, 0.02);
+        addStrip(edges, 0.17, 0.06, 0.012, FY + 0.004, gold, 0.0);
+        addCorners([...conv, ...conc], 0.06, 0.2, 0.1, FY, stone);
+      }
+      // TRAINING — one grand inlaid bronze concentric ring per connected room + perimeter corner accents
+      if (buckets.train.length) {
+        const bronze = new THREE.MeshStandardMaterial({ color: 0xc08a3e, roughness: 0.34, metalness: 0.8 });
+        const bronzeDark = new THREE.MeshStandardMaterial({ color: 0x8a6128, roughness: 0.45, metalness: 0.7 });
+        const stone = new THREE.MeshStandardMaterial({ color: 0x3a3d46, roughness: 0.8 });
+        const edges = edgesOf(buckets.train, 'train');
+        const { conv, conc } = cornersOf(buckets.train, 'train');
+        addStrip(edges, 0.05, 0.07, 0.025, FY, bronzeDark, 0.02);
+        addCorners([...conv, ...conc], 0.1, 0.22, 0.06, FY, stone);
+        addCorners([...conv, ...conc], 0.1, 0.12, 0.02, FY + 0.06, bronze);
+        // connected clusters (4-connected)
+        const set = new Set(buckets.train), seen = new Set();
+        const ringGeo = new THREE.RingGeometry(0.9, 1.0, 64);
+        ringGeo.rotateX(-Math.PI / 2);
+        const discGeo = new THREE.RingGeometry(0.0, 0.16, 32);
+        discGeo.rotateX(-Math.PI / 2);
+        for (const start of buckets.train) {
+          if (seen.has(start)) continue;
+          const grp = [], st = [start]; seen.add(start);
+          while (st.length) {
+            const c = st.pop(); grp.push(c);
+            const cx = c % N, cz = Math.floor(c / N);
+            for (const [dx, dz] of DIRS) {
+              const j = (cz + dz) * N + (cx + dx);
+              if (isSame(cx + dx, cz + dz, 'train') && !seen.has(j)) { seen.add(j); st.push(j); }
+            }
+          }
+          const xs = grp.map((i) => i % N), zs = grp.map((i) => Math.floor(i / N));
+          const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+          const ccx = wx((minX + maxX) / 2 + 0.5), ccz = wz((minZ + maxZ) / 2 + 0.5);
+          const span = Math.min(maxX - minX + 1, maxZ - minZ + 1) * TILE;
+          const R = Math.max(0.55, span * 0.5 - 0.22);
+          const ring = (inner, outer, mat, y, sx = 1) => {
+            const g = new THREE.RingGeometry(inner, outer, 64); g.rotateX(-Math.PI / 2);
+            const m = new THREE.Mesh(g, mat);
+            m.position.set(ccx, y, ccz); m.scale.set(R * sx, 1, R * sx);
+            m.receiveShadow = true;
+            this.terrainGroup.add(m);
+          };
+          ring(0.93, 1.0, bronze, FY + 0.006);
+          ring(0.56, 0.61, bronzeDark, FY + 0.006);
+          const hub = new THREE.Mesh(new THREE.CircleGeometry(R * 0.14, 32), bronze);
+          hub.rotation.x = -Math.PI / 2; hub.position.set(ccx, FY + 0.006, ccz);
+          this.terrainGroup.add(hub);
+          // radial crossbars
+          for (let k = 0; k < 4; k++) {
+            const a = k * Math.PI / 2;
+            const bar = new THREE.Mesh(boxG, bronzeDark);
+            const len = R * 0.95;
+            bar.scale.set(len, 0.01, 0.05);
+            bar.position.set(ccx + Math.cos(a) * len / 2, FY + 0.005, ccz - Math.sin(a) * len / 2);
+            bar.rotation.y = a;
+            this.terrainGroup.add(bar);
+          }
+        }
+      }
+    }
 
     // Base dark slab under everything
     const base = new THREE.Mesh(
