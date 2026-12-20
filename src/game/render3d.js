@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=25).
+// Lord of Hell — playable 3D renderer (?v=27 Infernal Citadel).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=26';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=26';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=26';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=26';
-import { createBuildScaffold } from '../models/rooms.js?v=26';
-import { glowSprite } from '../models/hero-common.js?v=26';
-import { createModel as createNib } from '../models/nib.js?v=26';
-import { createModel as createGoblin } from '../models/goblin.js?v=26';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=26';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=26';
-import { createModel as createWisp } from '../models/wisp.js?v=26';
-import { createModel as createWarlock } from '../models/warlock.js?v=26';
-import { createModel as createGnasher } from '../models/gnasher.js?v=26';
-import { createModel as createScout } from '../models/scout.js?v=26';
-import { createModel as createKnight } from '../models/knight.js?v=26';
-import { createModel as createMarshal } from '../models/marshal.js?v=26';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=26';
+import { buildEnvironment } from '../environment.js?v=27';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=27';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=27';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=27';
+import { createBuildScaffold } from '../models/rooms.js?v=27';
+import { glowSprite } from '../models/hero-common.js?v=27';
+import { createModel as createNib } from '../models/nib.js?v=27';
+import { createModel as createGoblin } from '../models/goblin.js?v=27';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=27';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=27';
+import { createModel as createWisp } from '../models/wisp.js?v=27';
+import { createModel as createWarlock } from '../models/warlock.js?v=27';
+import { createModel as createGnasher } from '../models/gnasher.js?v=27';
+import { createModel as createScout } from '../models/scout.js?v=27';
+import { createModel as createKnight } from '../models/knight.js?v=27';
+import { createModel as createMarshal } from '../models/marshal.js?v=27';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=27';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -100,167 +100,256 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR (?v=25) — ONE large beveled gothic charcoal-slate flagstone per tile
-  const [cf, cb] = pair();
+  // 1. CLAIMED FLOOR (?v=27 Option A — Infernal Citadel) — one beveled obsidian-slate flagstone per tile,
+  //    hairline cracks, recessed border groove and subtle antique-bronze corner filigree (+ roughness map so bronze glints).
+  const [cf, cb] = pair(); const cr = mkCanvas(S);
   {
-    const g = cf.getContext('2d'), b = cb.getContext('2d');
-    // recessed dark mortar seam around the perimeter
-    g.fillStyle = '#101116'; g.fillRect(0, 0, S, S);
+    const g = cf.getContext('2d'), b = cb.getContext('2d'), q = cr.getContext('2d');
+    g.fillStyle = '#0b0b0f'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#101010'; b.fillRect(0, 0, S, S);
-    const M = 16; // seam width
-    const x0 = M, y0 = M, x1 = S - M, y1 = S - M;
-    // slab body: deep charcoal-slate, slightly lighter toward the upper-left
+    q.fillStyle = '#e0e0e0'; q.fillRect(0, 0, S, S);
+    const M = 14, x0 = M, y0 = M, x1 = S - M, y1 = S - M;
     const grd = g.createLinearGradient(x0, y0, x1, y1);
-    grd.addColorStop(0, '#343742'); grd.addColorStop(0.45, '#2d303a'); grd.addColorStop(1, '#262831');
+    grd.addColorStop(0, '#2c2c35'); grd.addColorStop(0.5, '#22222a'); grd.addColorStop(1, '#1b1b22');
     g.fillStyle = grd; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    // subtle mottled weathering
-    const rnd = rngFor(41);
-    for (let k = 0; k < 26; k++) {
-      const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), rr = 18 + rnd() * 46;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(12,12,16,0.10)' : 'rgba(120,124,140,0.05)';
-      g.beginPath(); g.ellipse(px, py, rr, rr * (0.5 + rnd() * 0.5), rnd() * 3, 0, 7); g.fill();
+    q.fillStyle = '#8c8c8c'; q.fillRect(x0, y0, x1 - x0, y1 - y0); // polished obsidian = lower roughness
+    const rnd = rngFor(4127);
+    // obsidian grain: dark clouds + faint glassy streaks
+    for (let k = 0; k < 40; k++) {
+      const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), rr = 16 + rnd() * 60;
+      g.fillStyle = rnd() > 0.45 ? 'rgba(6,6,10,0.16)' : 'rgba(110,106,130,0.05)';
+      g.beginPath(); g.ellipse(px, py, rr, rr * (0.35 + rnd() * 0.5), rnd() * 3, 0, 7); g.fill();
     }
-    // crisp chiseled outer bevel: lit upper/left faces, shadowed lower/right faces
-    const bw = 18;
+    g.lineWidth = 1;
+    for (let k = 0; k < 26; k++) {
+      const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), a = -0.6 + rnd() * 0.4, l = 30 + rnd() * 90;
+      g.strokeStyle = 'rgba(160,156,190,' + (0.04 + rnd() * 0.05).toFixed(3) + ')';
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke();
+    }
+    // beveled slab edge
+    const bw = 16;
     const quad = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
-    quad([[x0, y0], [x1, y0], [x1 - bw, y0 + bw], [x0 + bw, y0 + bw]], 'rgba(150,156,176,0.30)');
-    quad([[x0, y0], [x0 + bw, y0 + bw], [x0 + bw, y1 - bw], [x0, y1]], 'rgba(128,134,154,0.20)');
-    quad([[x1, y0], [x1, y1], [x1 - bw, y1 - bw], [x1 - bw, y0 + bw]], 'rgba(0,0,0,0.34)');
-    quad([[x0, y1], [x0 + bw, y1 - bw], [x1 - bw, y1 - bw], [x1, y1]], 'rgba(0,0,0,0.46)');
-    // thin specular highlight line along the lit bevel ridge
-    g.strokeStyle = 'rgba(196,202,222,0.28)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(x0 + 1, y1 - 4); g.lineTo(x0 + 1, y0 + 1); g.lineTo(x1 - 4, y0 + 1); g.stroke();
-    // delicate asymmetric chiseled corner notch (breaks symmetry so rotations read as hand-laid)
-    g.fillStyle = 'rgba(10,10,14,0.35)';
-    g.beginPath(); g.moveTo(x0 + bw + 6, y0 + bw + 6); g.lineTo(x0 + bw + 34, y0 + bw + 6); g.lineTo(x0 + bw + 6, y0 + bw + 34); g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(170,176,196,0.16)'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(x0 + bw + 34, y0 + bw + 6); g.lineTo(x0 + bw + 6, y0 + bw + 34); g.stroke();
-    // bump: raised slab with sloped bevel
-    b.fillStyle = '#dcdcdc'; b.fillRect(x0, y0, x1 - x0, y1 - y0);
-    b.fillStyle = '#909090'; b.fillRect(x0, y0, x1 - x0, 5); b.fillRect(x0, y0, 5, y1 - y0);
-    b.fillStyle = '#8a8a8a'; b.fillRect(x0, y1 - 5, x1 - x0, 5); b.fillRect(x1 - 5, y0, 5, y1 - y0);
-    // delicate micro-grain (no cracks)
-    for (let k = 0; k < 5200; k++) {
+    quad([[x0, y0], [x1, y0], [x1 - bw, y0 + bw], [x0 + bw, y0 + bw]], 'rgba(150,150,176,0.26)');
+    quad([[x0, y0], [x0 + bw, y0 + bw], [x0 + bw, y1 - bw], [x0, y1]], 'rgba(120,120,150,0.17)');
+    quad([[x1, y0], [x1, y1], [x1 - bw, y1 - bw], [x1 - bw, y0 + bw]], 'rgba(0,0,0,0.38)');
+    quad([[x0, y1], [x0 + bw, y1 - bw], [x1 - bw, y1 - bw], [x1, y1]], 'rgba(0,0,0,0.5)');
+    b.fillStyle = '#d8d8d8'; b.fillRect(x0, y0, x1 - x0, y1 - y0);
+    b.fillStyle = '#909090'; b.fillRect(x0, y0, x1 - x0, 6); b.fillRect(x0, y0, 6, y1 - y0);
+    b.fillStyle = '#7a7a7a'; b.fillRect(x0, y1 - 6, x1 - x0, 6); b.fillRect(x1 - 6, y0, 6, y1 - y0);
+    // recessed inner border groove (fine double line)
+    const gi = 46;
+    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3; g.strokeRect(gi, gi, S - gi * 2, S - gi * 2);
+    g.strokeStyle = 'rgba(150,146,170,0.14)'; g.lineWidth = 1; g.strokeRect(gi + 2.5, gi + 2.5, S - gi * 2 - 5, S - gi * 2 - 5);
+    b.strokeStyle = '#6a6a6a'; b.lineWidth = 3; b.strokeRect(gi, gi, S - gi * 2, S - gi * 2);
+    // antique-bronze corner filigree (scrolls + small fleur at each corner)
+    const bronze = (fn) => {
+      g.save(); g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 5; g.lineCap = 'round'; fn(g); g.restore();
+      g.save(); g.strokeStyle = '#8a6430'; g.lineWidth = 2.6; g.lineCap = 'round'; fn(g); g.restore();
+      g.save(); g.strokeStyle = 'rgba(232,190,110,0.55)'; g.lineWidth = 1; g.lineCap = 'round'; g.translate(-0.6, -0.6); fn(g); g.restore();
+      b.save(); b.strokeStyle = '#f4f4f4'; b.lineWidth = 3; fn(b); b.restore();
+      q.save(); q.strokeStyle = '#3a3a3a'; q.lineWidth = 4; fn(q); q.restore();
+    };
+    for (let c = 0; c < 4; c++) {
+      const ox = c % 2 ? S : 0, oy = c > 1 ? S : 0, sx = c % 2 ? -1 : 1, sy = c > 1 ? -1 : 1;
+      bronze((ctx) => {
+        ctx.save(); ctx.translate(ox, oy); ctx.scale(sx, sy);
+        ctx.beginPath(); ctx.moveTo(gi, gi + 70); ctx.lineTo(gi, gi); ctx.lineTo(gi + 70, gi); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gi + 8, gi + 8); ctx.quadraticCurveTo(gi + 40, gi + 10, gi + 44, gi + 30); ctx.quadraticCurveTo(gi + 44, gi + 44, gi + 32, gi + 40); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gi + 8, gi + 8); ctx.quadraticCurveTo(gi + 10, gi + 40, gi + 30, gi + 44); ctx.quadraticCurveTo(gi + 44, gi + 44, gi + 40, gi + 32); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gi + 70, gi); ctx.quadraticCurveTo(gi + 86, gi + 6, gi + 96, gi - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gi, gi + 70); ctx.quadraticCurveTo(gi + 6, gi + 86, gi - 2, gi + 96); ctx.stroke();
+        ctx.beginPath(); ctx.arc(gi + 22, gi + 22, 4, 0, 7); ctx.stroke();
+        ctx.restore();
+      });
+    }
+    // hairline cracks (inside the slab only)
+    g.save(); g.beginPath(); g.rect(x0 + bw, y0 + bw, x1 - x0 - bw * 2, y1 - y0 - bw * 2); g.clip();
+    cracks(g, b, 4441, 4, 50, 'rgba(4,4,8,0.6)');
+    g.restore();
+    for (let k = 0; k < 6000; k++) {
       const px = x0 + rnd() * (x1 - x0), py = y0 + rnd() * (y1 - y0), d = rnd() > 0.5;
-      g.fillStyle = d ? 'rgba(0,0,0,0.07)' : 'rgba(200,204,220,0.05)';
-      g.fillRect(px, py, 1.4, 1.4);
-      b.fillStyle = d ? 'rgba(90,90,90,0.18)' : 'rgba(255,255,255,0.14)';
-      b.fillRect(px, py, 1.4, 1.4);
+      g.fillStyle = d ? 'rgba(0,0,0,0.08)' : 'rgba(190,188,215,0.045)'; g.fillRect(px, py, 1.3, 1.3);
+      b.fillStyle = d ? 'rgba(90,90,90,0.16)' : 'rgba(255,255,255,0.12)'; b.fillRect(px, py, 1.3, 1.3);
     }
   }
 
-  // 2. DUG EARTH — matte dark cavern soil, pebbled grit, micro-stones
+  // 2. UNCLAIMED DUG FLOOR (?v=27) — compacted dark volcanic earth, shale gravel and scattered stone shards
   const [df, db] = pair();
   {
     const g = df.getContext('2d'), b = db.getContext('2d');
-    g.fillStyle = '#211a14'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
-    const rnd = rngFor(777);
-    for (let i = 0; i < 90; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 46;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(14,11,8,0.34)' : 'rgba(46,38,30,0.26)';
+    g.fillStyle = '#1e1812'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#7a7a7a'; b.fillRect(0, 0, S, S);
+    const rnd = rngFor(7781);
+    for (let i = 0; i < 120; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 12 + rnd() * 50;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(10,8,6,0.32)' : 'rgba(52,42,32,0.22)';
       g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill();
     }
-    // pickaxe scrape marks
-    g.strokeStyle = 'rgba(18,13,9,0.35)'; g.lineWidth = 3;
-    for (let i = 0; i < 22; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); g.stroke(); }
-    // pebbles & micro-stones
-    for (let i = 0; i < 260; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 7, big = r > 5.5;
-      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + 1.5, y + 1.8, r, r * 0.8, 0, 0, 7); g.fill();
-      g.fillStyle = big ? (rnd() > 0.5 ? '#383028' : '#2b2620') : (rnd() > 0.5 ? '#3d352d' : '#1d1814');
-      g.beginPath(); g.ellipse(x, y, r, r * 0.8, rnd() * 3, 0, 7); g.fill();
-      g.fillStyle = 'rgba(190,176,156,0.22)'; g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.3, r * 0.45, r * 0.3, 0, 0, 7); g.fill();
-      b.fillStyle = big ? '#d8d8d8' : '#b0b0b0'; b.beginPath(); b.ellipse(x, y, r, r * 0.8, 0, 0, 7); b.fill();
+    g.strokeStyle = 'rgba(12,9,6,0.4)'; g.lineWidth = 2.5;
+    for (let i = 0; i < 18; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 44, y + Math.sin(a) * 44); g.stroke(); }
+    // fine gravel
+    for (let i = 0; i < 1400; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 1 + rnd() * 2.6;
+      g.fillStyle = rnd() > 0.5 ? '#3a3129' : '#14100c'; g.fillRect(x, y, r, r);
+      b.fillStyle = '#b8b8b8'; b.fillRect(x, y, r, r);
     }
-    grain(g, b, 404, 9000, 0.22);
+    // angular shale shards & stone chips
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 3 + rnd() * 11, n = 3 + Math.floor(rnd() * 3), a0 = rnd() * 6.28;
+      const pts = []; for (let k = 0; k < n; k++) { const a = a0 + k / n * 6.28 + rnd() * 0.5; const rr = r * (0.5 + rnd() * 0.6); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.75]); }
+      const poly = (ctx, dx = 0, dy = 0) => { ctx.beginPath(); pts.forEach(([px, py], k) => k ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy)); ctx.closePath(); };
+      g.fillStyle = 'rgba(0,0,0,0.5)'; poly(g, 1.8, 2.2); g.fill();
+      const v = rnd(); g.fillStyle = v > 0.7 ? '#4a4038' : v > 0.35 ? '#332b25' : '#24201e'; poly(g); g.fill();
+      g.strokeStyle = 'rgba(200,184,160,0.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); g.lineTo(pts[1][0], pts[1][1]); g.stroke();
+      b.fillStyle = r > 8 ? '#e0e0e0' : '#c0c0c0'; poly(b); b.fill();
+    }
+    grain(g, b, 4043, 9000, 0.2);
   }
 
-  // 3. VOLCANIC BASALT ROCK — dark faceted obsidian-basalt, chiseled facets, faint magma seams
+  // 3. UNCLAIMED VOLCANIC SHALE ROCK (?v=27) — layered dark shale strata ledges, deep ember undertones
+  const shaleLayers = (g, b, e, seed) => {
+    g.fillStyle = '#16141a'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#5a5a5a'; b.fillRect(0, 0, S, S);
+    if (e) { e.fillStyle = '#000000'; e.fillRect(0, 0, S, S); }
+    const rnd = rngFor(seed);
+    let y = 0;
+    const lines = [];
+    while (y < S) {
+      const h = 22 + rnd() * 34, tilt = (rnd() - 0.5) * 10;
+      lines.push([y, h, tilt]);
+      // ledge slab with irregular edge
+      const v = rnd();
+      const top = v > 0.6 ? '#2e2b34' : v > 0.3 ? '#26232b' : '#1f1c24';
+      g.fillStyle = top; b.fillStyle = v > 0.6 ? '#b8b8b8' : v > 0.3 ? '#9c9c9c' : '#828282';
+      g.beginPath(); b.beginPath();
+      const pts = [];
+      for (let x = 0; x <= S; x += 32) pts.push([x, y + 3 + tilt * (x / S) + (rnd() - 0.5) * 5]);
+      for (let x = S; x >= 0; x -= 32) pts.push([x, y + h + tilt * (x / S) + (rnd() - 0.5) * 6]);
+      pts.forEach(([px, py], k) => { if (k) { g.lineTo(px, py); b.lineTo(px, py); } else { g.moveTo(px, py); b.moveTo(px, py); } });
+      g.closePath(); b.closePath(); g.fill(); b.fill();
+      // lit upper lip & shadowed underside
+      g.strokeStyle = 'rgba(150,146,168,0.22)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, y + 4); g.lineTo(S, y + 4 + tilt); g.stroke();
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y + h - 5 + tilt * 0.5, S, 6);
+      // vertical cleavage fractures
+      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2;
+      for (let k = 0; k < 4; k++) { const cx = rnd() * S; g.beginPath(); g.moveTo(cx, y + 4); g.lineTo(cx + (rnd() - 0.5) * 10, y + h - 4); g.stroke(); b.strokeStyle = '#303030'; b.lineWidth = 2; b.beginPath(); b.moveTo(cx, y + 4); b.lineTo(cx, y + h - 4); b.stroke(); }
+      // fine horizontal laminations
+      g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1;
+      for (let k = 1; k < 4; k++) { const ly = y + h * k / 4; g.beginPath(); g.moveTo(0, ly); g.lineTo(S, ly + tilt); g.stroke(); }
+      y += h;
+    }
+    return lines;
+  };
   const [rf, rb] = pair(); const re = mkCanvas(S);
   {
     const g = rf.getContext('2d'), b = rb.getContext('2d'), e = re.getContext('2d');
-    g.fillStyle = '#1d1b22'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#707070'; b.fillRect(0, 0, S, S);
-    e.fillStyle = '#000000'; e.fillRect(0, 0, S, S);
-    const rnd = rngFor(909);
-    // jagged polygonal facets
-    for (let i = 0; i < 70; i++) {
-      const cx = rnd() * S, cy = rnd() * S, r = 26 + rnd() * 60, n = 5 + Math.floor(rnd() * 3);
-      const pts = [];
-      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rnd() * 0.4; const rr = r * (0.65 + rnd() * 0.5); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.8]); }
-      const v = rnd();
-      const col = v > 0.66 ? 'rgba(62,60,72,0.55)' : v > 0.33 ? 'rgba(40,38,48,0.5)' : 'rgba(10,9,13,0.55)';
-      const bv = v > 0.66 ? '#b4b4b4' : v > 0.33 ? '#8a8a8a' : '#484848';
-      for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
-        g.fillStyle = col; g.beginPath(); b.beginPath();
-        pts.forEach(([px, py], k) => { if (k === 0) { g.moveTo(px + ox, py + oy); b.moveTo(px + ox, py + oy); } else { g.lineTo(px + ox, py + oy); b.lineTo(px + ox, py + oy); } });
-        g.closePath(); b.closePath(); g.fill(); b.fillStyle = bv; b.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 2.5; g.stroke();
-      }
+    const lines = shaleLayers(g, b, e, 9091);
+    // faint deep ember glow in a few strata seams
+    const rnd = rngFor(9121);
+    for (let k = 0; k < 3; k++) {
+      const [ly, h] = lines[Math.floor(rnd() * lines.length)];
+      const sx = rnd() * S * 0.6, len = 80 + rnd() * 160, yy = ly + h - 3;
+      e.strokeStyle = '#a8360a'; e.lineWidth = 4; e.lineCap = 'round';
+      e.beginPath(); e.moveTo(sx, yy); e.lineTo(sx + len, yy + (rnd() - 0.5) * 6); e.stroke();
+      g.strokeStyle = 'rgba(200,70,20,0.45)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(sx, yy); g.lineTo(sx + len, yy); g.stroke();
     }
-    // faint warm magma seams
-    for (const pts of [[[30, 70], [120, 110], [190, 90], [280, 150]], [[180, 340], [270, 390], [400, 360], [480, 420]]]) {
-      e.strokeStyle = '#c8480c'; e.lineWidth = 5; e.lineCap = 'round';
-      g.strokeStyle = 'rgba(255,110,40,0.55)'; g.lineWidth = 3.5;
-      e.beginPath(); g.beginPath();
-      pts.forEach(([px, py], k) => { if (k === 0) { e.moveTo(px, py); g.moveTo(px, py); } else { e.lineTo(px, py); g.lineTo(px, py); } });
-      e.stroke(); g.stroke();
-    }
-    cracks(g, b, 55, 10, 60);
-    grain(g, b, 505, 7000, 0.2);
+    grain(g, b, 5051, 7000, 0.18);
   }
 
-  // 4. REINFORCED GOTHIC STONE-BRICK WALL — staggered ashlar blocks, deep mortar
+  // 4. CLAIMED GOTHIC WALL (?v=27) — dark ashlar masonry with a carved pointed-arch relief, plinth & cornice
   const [bf, bb] = pair();
   {
     const g = bf.getContext('2d'), b = bb.getContext('2d');
-    g.fillStyle = '#0d0d11'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#0a0a0d'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#141414'; b.fillRect(0, 0, S, S);
-    const rows = 6, rh = S / rows;
-    const rnd = rngFor(606);
-    const lo = hex('#2a2c33'), hi = hex('#43464f');
+    const rnd = rngFor(6061);
+    const lo = hex('#24252c'), hi = hex('#3a3c45');
+    // ashlar courses
+    const rows = 8, rh = S / rows;
     for (let r = 0; r < rows; r++) {
-      const widths = r % 2 ? [150, 190, 172] : [200, 140, 172];
-      let x0 = r % 2 ? -70 : 0;
-      for (let c = 0; c < 4; c++) {
-        const wdt = widths[c % widths.length];
-        const x = x0 + 5, y = r * rh + 5, w = wdt - 10, h = rh - 10;
-        for (const ox of [0, S, -S]) {
-          if (x + ox > S || x + ox + w < 0) continue;
-          g.fillStyle = mix(lo, hi, rnd()); g.fillRect(x + ox, y, w, h);
-          for (let k = 0; k < 4; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,250,240,0.05)'; g.beginPath(); g.ellipse(x + ox + rnd() * w, y + rnd() * h, 10 + rnd() * 24, 6 + rnd() * 12, 0, 0, 7); g.fill(); }
-          bevel(g, b, x + ox, y, w, h, 6);
-          // chisel marks
-          g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 1.5;
-          for (let k = 0; k < 3; k++) { const cx = x + ox + 16 + rnd() * (w - 40), cy = y + 12 + rnd() * (h - 24); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 14 + rnd() * 10, cy + (rnd() - 0.5) * 6); g.stroke(); }
-        }
-        x0 += wdt;
+      let x = r % 2 ? -64 : 0;
+      while (x < S) {
+        const wdt = 96 + Math.floor(rnd() * 3) * 16;
+        const bx = x + 3, by = r * rh + 3, w = wdt - 6, h = rh - 6;
+        g.fillStyle = mix(lo, hi, rnd()); g.fillRect(bx, by, w, h);
+        for (let k = 0; k < 3; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,245,230,0.04)'; g.beginPath(); g.ellipse(bx + rnd() * w, by + rnd() * h, 8 + rnd() * 20, 5 + rnd() * 9, 0, 0, 7); g.fill(); }
+        bevel(g, b, bx, by, w, h, 4);
+        x += wdt;
       }
     }
-    cracks(g, b, 66, 6, 36);
-    grain(g, b, 607, 6000, 0.16);
+    // carved pointed gothic arch relief (centered)
+    const ax = S / 2, aw = 150, base = S - 70, spring = 210, apex = 64;
+    const arch = (ctx, inset) => {
+      const l = ax - aw / 2 + inset, rr = ax + aw / 2 - inset, top = apex + inset * 1.6, sp = spring;
+      ctx.beginPath(); ctx.moveTo(l, base); ctx.lineTo(l, sp);
+      ctx.quadraticCurveTo(l, top + 40, ax, top); ctx.quadraticCurveTo(rr, top + 40, rr, sp);
+      ctx.lineTo(rr, base); ctx.closePath();
+    };
+    arch(g, 0); g.fillStyle = '#17171c'; g.fill();
+    g.lineWidth = 8; g.strokeStyle = '#4a4c56'; arch(g, -6); g.stroke();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(200,200,220,0.22)'; arch(g, -10); g.stroke();
+    arch(g, 14); g.fillStyle = '#0d0d11'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.7)'; arch(g, 14); g.stroke();
+    // inner tracery: mullion + small trefoil
+    g.strokeStyle = '#3a3c45'; g.lineWidth = 5; g.beginPath(); g.moveTo(ax, base); g.lineTo(ax, spring - 10); g.stroke();
+    g.beginPath(); g.arc(ax, spring - 40, 18, 0, 7); g.stroke();
+    b.fillStyle = '#4a4a4a'; arch(b, 0); b.fill();
+    b.lineWidth = 10; b.strokeStyle = '#e8e8e8'; arch(b, -6); b.stroke();
+    b.fillStyle = '#202020'; arch(b, 14); b.fill();
+    b.strokeStyle = '#bcbcbc'; b.lineWidth = 5; b.beginPath(); b.moveTo(ax, base); b.lineTo(ax, spring - 10); b.stroke(); b.beginPath(); b.arc(ax, spring - 40, 18, 0, 7); b.stroke();
+    // molded top cornice band & dark plinth
+    const band = (y, h, c1, c2) => { const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, y, S, h); b.fillStyle = '#d0d0d0'; b.fillRect(0, y, S, h); b.fillStyle = '#505050'; b.fillRect(0, y + h - 3, S, 3); };
+    band(0, 30, '#4c4e58', '#1c1c22'); band(30, 8, '#33343c', '#121216');
+    band(S - 56, 10, '#3e4049', '#16161b'); band(S - 46, 46, '#1e1e24', '#0d0d10');
+    // bronze dentils on the cornice
+    for (let x = 8; x < S; x += 32) { g.fillStyle = '#6a5230'; g.fillRect(x, 18, 14, 8); g.fillStyle = 'rgba(230,190,120,0.35)'; g.fillRect(x, 18, 14, 2); }
+    cracks(g, b, 6631, 5, 30);
+    grain(g, b, 6071, 6000, 0.15);
   }
 
-  // 5. GOLD VEIN ROCK — dark basalt with gold streaks (ore itself is 3D faceted nuggets)
+  // 5. GOLD VEIN WALL (?v=27 Option A) — layered dark shale laced with burnished-gold ore seams & nuggets
   const [gf, gb] = pair(); const ge = mkCanvas(S);
   {
     const g = gf.getContext('2d'), b = gb.getContext('2d'), e = ge.getContext('2d');
-    g.drawImage(rf, 0, 0); b.drawImage(rb, 0, 0);
-    e.fillStyle = '#000000'; e.fillRect(0, 0, S, S);
-    const veins = [
-      [[10, 80], [140, 140], [260, 100], [410, 190], [500, 170]],
-      [[30, 320], [180, 270], [320, 360], [480, 310]],
-      [[100, 10], [140, 180], [90, 360], [160, 500]],
-      [[340, 20], [390, 230], [320, 470]],
-    ];
-    for (const pts of veins) {
-      g.strokeStyle = '#b8861e'; g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round';
-      e.strokeStyle = '#6a4408'; e.lineWidth = 10; e.lineCap = 'round'; e.lineJoin = 'round';
-      g.beginPath(); e.beginPath();
-      pts.forEach(([px, py], k) => { if (k === 0) { g.moveTo(px, py); e.moveTo(px, py); } else { g.lineTo(px, py); e.lineTo(px, py); } });
-      g.stroke(); e.stroke();
-      g.strokeStyle = '#ffd45a'; g.lineWidth = 4; g.stroke();
+    const lines = shaleLayers(g, b, e, 9191);
+    const rnd = rngFor(3303);
+    const seam = (pts, w) => {
+      const path = (ctx) => { ctx.beginPath(); pts.forEach(([px, py], k) => k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); };
+      g.lineCap = g.lineJoin = 'round'; e.lineCap = e.lineJoin = 'round';
+      g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = w + 4; path(g); g.stroke();
+      g.strokeStyle = '#9a6c18'; g.lineWidth = w; path(g); g.stroke();
+      g.strokeStyle = '#e8b840'; g.lineWidth = w * 0.55; path(g); g.stroke();
+      g.strokeStyle = '#fff0a0'; g.lineWidth = Math.max(1, w * 0.18); path(g); g.stroke();
+      e.strokeStyle = '#8a5c0c'; e.lineWidth = w; path(e); e.stroke();
+      b.strokeStyle = '#f0f0f0'; b.lineWidth = w; path(b); b.stroke();
+    };
+    // seams following the strata partings
+    for (const [ly, h, tilt] of lines) {
+      if (rnd() < 0.45) continue;
+      const pts = []; const sx = rnd() * S * 0.4, ex = sx + 160 + rnd() * 260;
+      for (let x = sx; x <= ex; x += 26) pts.push([x, ly + h - 3 + tilt * (x / S) + (rnd() - 0.5) * 5]);
+      seam(pts, 8 + rnd() * 6);
+    }
+    // a few cross-cutting veins
+    for (let k = 0; k < 4; k++) {
+      let x = rnd() * S, y = 0; const pts = [[x, y]];
+      while (y < S) { y += 30 + rnd() * 40; x += (rnd() - 0.5) * 60; pts.push([x, y]); }
+      seam(pts, 5 + rnd() * 4);
+    }
+    // embedded chunky nuggets
+    for (let k = 0; k < 14; k++) {
+      const x = rnd() * S, y = rnd() * S, r = 9 + rnd() * 16, n = 6 + Math.floor(rnd() * 3);
+      const pts = []; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + rnd() * 0.4; const rr = r * (0.7 + rnd() * 0.4); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.85]); }
+      const poly = (ctx) => { ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); };
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.save(); g.translate(2, 3); poly(g); g.fill(); g.restore();
+      const cg = g.createRadialGradient(x - r * 0.35, y - r * 0.35, 1, x, y, r);
+      cg.addColorStop(0, '#fff2a8'); cg.addColorStop(0.4, '#e8b440'); cg.addColorStop(1, '#7a520e');
+      g.fillStyle = cg; poly(g); g.fill();
+      g.strokeStyle = 'rgba(90,56,8,0.8)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); g.lineTo(x, y); g.lineTo(pts[3][0], pts[3][1]); g.stroke();
+      e.fillStyle = '#a87410'; poly(e); e.fill();
+      b.fillStyle = '#ffffff'; poly(b); b.fill();
     }
   }
 
@@ -349,7 +438,7 @@ function buildTextures() {
   }
 
   return {
-    claimed: { map: toTex(cf, true), bump: toTex(cb, false) },
+    claimed: { map: toTex(cf, true), bump: toTex(cb, false), rough: toTex(cr, false) },
     dug: { map: toTex(df, true), bump: toTex(db, false) },
     rock: { map: toTex(rf, true), bump: toTex(rb, false), emissive: toTex(re, true) },
     brick: { map: toTex(bf, true), bump: toTex(bb, false) },
@@ -716,14 +805,14 @@ export class Renderer3D {
 
     // --- VOLCANIC ROCK WALLS (in wallGroup so they smoothly lower!)
     const rockMat = new THREE.MeshStandardMaterial({
-      color: 0x7c7a86,
+      color: 0x9a98a6,
       map: this.tex.rock.map,
       bumpMap: this.tex.rock.bump,
       bumpScale: 0.08,
       emissive: 0xff5a18,
       emissiveMap: this.tex.rock.emissive,
-      emissiveIntensity: 0.45,
-      roughness: 0.88,
+      emissiveIntensity: 0.32,
+      roughness: 0.9,
       metalness: 0.06,
     });
     const rockPal = [0xffffff, 0xe4e2ea, 0xd2d0da, 0xeeecf2];
@@ -751,7 +840,8 @@ export class Renderer3D {
           const sc = c === 0 ? 0.95 : 0.62 + hash(i + c * 9) * 0.25;
           dummy.position.set(wx(x + 0.5) + ox, top - 0.12 + (c === 0 ? 0.08 : 0.02) + hash(i + c) * 0.08, wz(z + 0.5) + oz);
           dummy.rotation.set(hash(i * 3 + c) * 1.5, hash(i * 2 + c) * 3.1, hash(i * 11 + c) * 1.2);
-          dummy.scale.set(sc, sc * (0.55 + hash(i * 4 + c) * 0.2), sc * 0.95);
+          dummy.rotation.set((hash(i * 3 + c) - 0.5) * 0.25, hash(i * 2 + c) * 3.1, (hash(i * 11 + c) - 0.5) * 0.25);
+          dummy.scale.set(sc * 1.1, sc * (0.32 + hash(i * 4 + c) * 0.12), sc);
           dummy.updateMatrix();
           cm.setMatrixAt(k * 3 + c, dummy.matrix);
           cm.setColorAt(k * 3 + c, new THREE.Color(c === 0 ? 0xf2f0f6 : c === 1 ? 0xd8d6e0 : 0xe6e4ec));
@@ -808,7 +898,7 @@ export class Renderer3D {
 
     // --- GOLD VEIN ROCK WALLS (bright unmistakable metallic gold veins & large gleaming ore chunks on top & sides!)
     const goldRockMat = new THREE.MeshStandardMaterial({
-      color: 0xb0aeb8,
+      color: 0xc4c2cc,
       map: this.tex.goldrock.map,
       bumpMap: this.tex.goldrock.bump,
       bumpScale: 0.09,
@@ -827,7 +917,7 @@ export class Renderer3D {
     if (buckets.goldrock.length) {
       // Faceted gleaming metallic gold ore clusters nestled into basalt crevices on top AND sides
       const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.14, emissive: 0x8a6410, emissiveIntensity: 0.8 });
-      const goldCols = [0xffd84a, 0xffe26a, 0xffdc55, 0xffe880];
+      const goldCols = [0xf0c24a, 0xffd65a, 0xe2b03e, 0xffe27a]; // ?v=27 burnished gold
       const PER = 17; // 3 top clusters x 3 nuggets + 4 sides x 2 nuggets
       const nug = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), gm, buckets.goldrock.length * PER);
       nug.castShadow = true;
@@ -888,7 +978,7 @@ export class Renderer3D {
 
     // --- CLAIMED DUNGEON FLAGSTONES
     const ownMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, bumpScale: 0.09, roughness: 0.6, metalness: 0.08,
+      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, roughnessMap: this.tex.claimed.rough, bumpScale: 0.09, roughness: 0.75, metalness: 0.22,
     });
     const own = mk(this.terrainGroup, buckets.own, ownMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
@@ -1368,12 +1458,20 @@ export class Renderer3D {
   makeTorch(dx = 0, dz = 0) {
     const t = new THREE.Group();
     const iron = sculptMat(0x2a2c34, { metalness: 0.75, roughness: 0.45 });
-    const bracket = bevelBox(0.12, 0.14, 0.18, iron, 0.015);
-    bracket.position.set(dx * 0.05, -0.06, dz * 0.05);
+    // ?v=27 Option A wrought-iron gothic sconce: pointed back plate, bronze boss, angled arm
+    const bronze = sculptMat(0x8a6430, { metalness: 0.8, roughness: 0.4 });
+    const plate = bevelBox(dx !== 0 ? 0.04 : 0.22, 0.36, dx !== 0 ? 0.22 : 0.04, iron, 0.012);
+    plate.position.set(dx * 0.1, -0.02, dz * 0.1); t.add(plate);
+    const tip = bevelBox(dx !== 0 ? 0.04 : 0.12, 0.12, dx !== 0 ? 0.12 : 0.04, iron, 0.01);
+    tip.position.set(dx * 0.1, 0.2, dz * 0.1); tip.rotation.set(dz !== 0 ? 0 : 0.785, 0, dx !== 0 ? 0 : 0.785); t.add(tip);
+    const boss = bevelBox(0.07, 0.07, 0.07, bronze, 0.012); boss.position.set(dx * 0.07, -0.02, dz * 0.07); t.add(boss);
+    const bracket = bevelBox(0.07, 0.07, 0.2, iron, 0.012);
+    bracket.position.set(dx * 0.02, -0.12, dz * 0.02); bracket.rotation.y = dx !== 0 ? Math.PI / 2 : 0;
     t.add(bracket);
     const stick = bevelBox(0.08, 0.52, 0.08, sculptMat(0x4a2e18, { roughness: 0.9 }), 0.012);
     t.add(stick);
-    const cup = bevelBox(0.16, 0.09, 0.16, iron, 0.015); cup.position.y = 0.24; t.add(cup);
+    const cup = bevelBox(0.18, 0.09, 0.18, iron, 0.015); cup.position.y = 0.24; t.add(cup);
+    const rim = bevelBox(0.21, 0.03, 0.21, bronze, 0.008); rim.position.y = 0.29; t.add(rim);
     const fl = glowSprite(0xff9c38, 1.15, 0.85); fl.position.y = 0.42; t.add(fl);
     const core = bevelBox(0.13, 0.22, 0.13, sculptMat(0xffc058, { emissive: 0xff7818, emissiveIntensity: 1.9, grain: false }), 0.03);
     core.position.y = 0.38; t.add(core);

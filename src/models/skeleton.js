@@ -19,7 +19,7 @@ function glowSprite(color, size, opacity = 0.6) {
   sp.scale.setScalar(size);
   return sp;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=27';
 
 // Option 1 — Skeleton, "Scrappy Melee Fighter". Rebuilt from scratch in the
 // locked sculpted hero style (sculpt-kit), with Lv 1–5 upgrades.

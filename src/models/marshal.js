@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
-import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=26';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=27';
+import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=27';
 
 // Enemy Hero — Marshal: towering boss commander, dark steel + gold, warhammer held upright at his right side.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand at -X, left hand at +X.
