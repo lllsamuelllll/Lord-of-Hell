@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=20).
+// Lord of Hell — playable 3D renderer (?v=21).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=20';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=20';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=20';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=20';
-import { createBuildScaffold } from '../models/rooms.js?v=20';
-import { glowSprite } from '../models/hero-common.js?v=20';
-import { createModel as createNib } from '../models/nib.js?v=20';
-import { createModel as createGoblin } from '../models/goblin.js?v=20';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=20';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=20';
-import { createModel as createWisp } from '../models/wisp.js?v=20';
-import { createModel as createWarlock } from '../models/warlock.js?v=20';
-import { createModel as createGnasher } from '../models/gnasher.js?v=20';
-import { createModel as createScout } from '../models/scout.js?v=20';
-import { createModel as createKnight } from '../models/knight.js?v=20';
-import { createModel as createMarshal } from '../models/marshal.js?v=20';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=20';
+import { buildEnvironment } from '../environment.js?v=21';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=21';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=21';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=21';
+import { createBuildScaffold } from '../models/rooms.js?v=21';
+import { glowSprite } from '../models/hero-common.js?v=21';
+import { createModel as createNib } from '../models/nib.js?v=21';
+import { createModel as createGoblin } from '../models/goblin.js?v=21';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=21';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=21';
+import { createModel as createWisp } from '../models/wisp.js?v=21';
+import { createModel as createWarlock } from '../models/warlock.js?v=21';
+import { createModel as createGnasher } from '../models/gnasher.js?v=21';
+import { createModel as createScout } from '../models/scout.js?v=21';
+import { createModel as createKnight } from '../models/knight.js?v=21';
+import { createModel as createMarshal } from '../models/marshal.js?v=21';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=21';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -103,9 +103,9 @@ function buildTextures() {
   const [cf, cb] = pair();
   {
     const g = cf.getContext('2d'), b = cb.getContext('2d');
-    g.fillStyle = '#101116'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#16171c'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#181818'; b.fillRect(0, 0, S, S);
-    const lo = hex('#2a2b31'), hi = hex('#40424b'), warm = hex('#45403a');
+    const lo = hex('#3c3e47'), hi = hex('#5a5d69'), warm = hex('#5e5850');
     const rnd = rngFor(31);
     const cols = [[0, 176, 330, 512], [0, 150, 318, 512], [0, 196, 352, 512]];
     const rows = [0, 160, 344, 512];
@@ -138,12 +138,12 @@ function buildTextures() {
   const [df, db] = pair();
   {
     const g = df.getContext('2d'), b = db.getContext('2d');
-    g.fillStyle = '#2b241e'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#211a14'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
     const rnd = rngFor(777);
     for (let i = 0; i < 90; i++) {
       const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 46;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(20,16,12,0.32)' : 'rgba(59,49,40,0.26)';
+      g.fillStyle = rnd() > 0.5 ? 'rgba(14,11,8,0.34)' : 'rgba(46,38,30,0.26)';
       g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill();
     }
     // pickaxe scrape marks
@@ -153,7 +153,7 @@ function buildTextures() {
     for (let i = 0; i < 260; i++) {
       const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 7, big = r > 5.5;
       g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + 1.5, y + 1.8, r, r * 0.8, 0, 0, 7); g.fill();
-      g.fillStyle = big ? (rnd() > 0.5 ? '#453c32' : '#36302a') : (rnd() > 0.5 ? '#4c433a' : '#26201b');
+      g.fillStyle = big ? (rnd() > 0.5 ? '#383028' : '#2b2620') : (rnd() > 0.5 ? '#3d352d' : '#1d1814');
       g.beginPath(); g.ellipse(x, y, r, r * 0.8, rnd() * 3, 0, 7); g.fill();
       g.fillStyle = 'rgba(190,176,156,0.22)'; g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.3, r * 0.45, r * 0.3, 0, 0, 7); g.fill();
       b.fillStyle = big ? '#d8d8d8' : '#b0b0b0'; b.beginPath(); b.ellipse(x, y, r, r * 0.8, 0, 0, 7); b.fill();
@@ -722,7 +722,7 @@ export class Renderer3D {
 
     // --- VOLCANIC ROCK WALLS (in wallGroup so they smoothly lower!)
     const rockMat = new THREE.MeshStandardMaterial({
-      color: 0xb8b6c0,
+      color: 0x7c7a86,
       map: this.tex.rock.map,
       bumpMap: this.tex.rock.bump,
       bumpScale: 0.08,
@@ -832,8 +832,8 @@ export class Renderer3D {
     });
     if (buckets.goldrock.length) {
       // Faceted gleaming metallic gold ore clusters nestled into basalt crevices on top AND sides
-      const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.22, emissive: 0x6a4200, emissiveIntensity: 1.0 });
-      const goldCols = [0xffcc33, 0xffb828, 0xffd860, 0xffc228];
+      const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.14, emissive: 0x8a6410, emissiveIntensity: 0.8 });
+      const goldCols = [0xffd84a, 0xffe26a, 0xffdc55, 0xffe880];
       const PER = 17; // 3 top clusters x 3 nuggets + 4 sides x 2 nuggets
       const nug = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), gm, buckets.goldrock.length * PER);
       nug.castShadow = true;
@@ -1403,7 +1403,9 @@ export class Renderer3D {
         this.fxGroup.add(p);
         this.fx.push({ o: p, life: 0.6, max: 0.6, vel: [(Math.random() - 0.5) * 2, 1.5 + Math.random(), (Math.random() - 0.5) * 2], type: 'part' });
       }
-    } else if (kind === 'dummyhit') {
+    }
+    while (this.fx.length > 60) { const old = this.fx.shift(); this.fxGroup.remove(old.o); }
+    if (kind === 'dummyhit') {
       for (const d of this.dummyViews) if (Math.hypot(d.position.x - wx(data.x), d.position.z - wz(data.z)) < 0.3) d.userData.hit = 1;
     }
   }

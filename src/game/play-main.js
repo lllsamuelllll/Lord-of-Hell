@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=20';
-import { Renderer3D } from './render3d.js?v=20';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=21';
+import { Renderer3D } from './render3d.js?v=21';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');

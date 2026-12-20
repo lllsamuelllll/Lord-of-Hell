@@ -199,19 +199,63 @@ export class Sim {
     const dx = tx - u.x, dz = tz - u.z;
     const d = Math.hypot(dx, dz);
     // a blocked unit pushed off the waypoint centre by neighbours still counts as reached
-    const reach = (u.pathI < u.path.length - 1) ? 0.34 : 0.2;
-    if (d < reach) { u.pathI++; if (u.pathI >= u.path.length) { u.path = null; return true; } return false; }
-    const sp = KINDS[u.kind].speed * TEMPO * (u.slap > 0 ? 1.6 : 1) * (u.tired > 0.85 ? 0.75 : 1);
+    const reach = (u.pathI < u.path.length - 1) ? 0.34 : 0.22;
+    if (d < reach) { u.pathI++; u.stuckT = 0; if (u.pathI >= u.path.length) { u.path = null; return true; } return false; }
+    const sp = KINDS[u.kind].speed * TEMPO * (u.slap > 0 ? 1.6 : 1) * (u.tired > 0.85 ? 0.75 : 1) * (u.state === 'flee' ? 1.25 : 1);
+    const dirX = dx / d, dirZ = dz / d;
+    // Measure net displacement since previous tick (after separation & wall push)
+    const moved = Math.hypot(u.x - (u.lx ?? u.x), u.z - (u.lz ?? u.z));
+    if (u.lx !== undefined && moved < sp * dt * 0.25) u.stuckT = (u.stuckT || 0) + dt;
+    else u.stuckT = Math.max(0, (u.stuckT || 0) - dt * 2);
+    u.lx = u.x; u.lz = u.z;
+
     const step = Math.min(d, sp * dt);
-    u.x += (dx / d) * step; u.z += (dz / d) * step;
+    let mx = dirX * step, mz = dirZ * step;
+
+    // Right-hand lateral sidestep when a friendly/non-fighting unit is close ahead
+    // Right-hand perpendicular (-dirZ, dirX) ensures opposing units step to opposite sides
+    let steerX = 0, steerZ = 0;
+    const rx = -dirZ, rz = dirX;
+    for (const o of this.units) {
+      if (o === u || o.dead || o.held || o.state === 'sleep') continue;
+      if (o.team !== u.team && u.kind !== 'nib') continue;
+      const ox = o.x - u.x, oz = o.z - u.z;
+      const od = Math.hypot(ox, oz);
+      if (od > 0.85 || od < 1e-4) continue;
+      const ahead = ox * dirX + oz * dirZ;
+      if (ahead < -0.1) continue;
+      const lat = ox * rx + oz * rz;
+      let side = 1;
+      const opposing = (o.vx || 0) * dirX + (o.vz || 0) * dirZ < -0.2;
+      if (!opposing && lat > 0.08) side = -1;
+      const probeX = Math.floor(u.x + rx * side * 0.42), probeZ = Math.floor(u.z + rz * side * 0.42);
+      if (!this.walkable(probeX, probeZ)) {
+        const altX = Math.floor(u.x - rx * side * 0.42), altZ = Math.floor(u.z - rz * side * 0.42);
+        if (this.walkable(altX, altZ)) side = -side;
+      }
+      const w = (0.85 - od) / 0.85;
+      steerX += rx * side * w;
+      steerZ += rz * side * w;
+    }
+    if (steerX || steerZ) {
+      const sm = Math.hypot(steerX, steerZ);
+      const latStep = Math.min(0.85, sm) * sp * dt * 0.85;
+      mx += (steerX / sm) * latStep;
+      mz += (steerZ / sm) * latStep;
+    }
+    // Crowd watchdog: after 0.6s of near-zero progress, sidestep; after 3.5s skip waypoint
+    if (u.stuckT > 0.6) {
+      let side = 1;
+      const probeX = Math.floor(u.x + rx * 0.4), probeZ = Math.floor(u.z + rz * 0.4);
+      if (!this.walkable(probeX, probeZ)) side = -1;
+      mx += rx * side * sp * dt * 0.7;
+      mz += rz * side * sp * dt * 0.7;
+    }
+    u.x += mx; u.z += mz;
+    u.vx = dirX; u.vz = dirZ;
     u.face = Math.atan2(dx, dz);
     u.moving = true;
-    // crowd watchdog: if no progress for 2.5s, sidestep; after 5s skip this waypoint
-    const moved = Math.hypot(u.x - (u.lx ?? u.x), u.z - (u.lz ?? u.z));
-    u.lx = u.x; u.lz = u.z;
-    if (moved < sp * dt * 0.25) u.stuckT = (u.stuckT || 0) + dt; else u.stuckT = 0;
-    if (u.stuckT > 2.5) { const side = (u.id % 2 ? 1 : -1) * 0.25; u.x += (-dz / d) * side * dt * 4; u.z += (dx / d) * side * dt * 4; }
-    if (u.stuckT > 5 && u.pathI < u.path.length - 1) { u.pathI++; u.stuckT = 0; }
+    if (u.stuckT > 3.5 && u.pathI < u.path.length - 1) { u.pathI++; u.stuckT = 0; }
     return false;
   }
 
@@ -306,7 +350,7 @@ export class Sim {
     this.updatePortal(dt);
     for (const u of this.units) {
       if (u.dead || u.held) continue;
-      u.moving = false;
+      u.moving = false; u.vx = 0; u.vz = 0;
       u.slap = Math.max(0, u.slap - dt);
       u.hurt = Math.max(0, u.hurt - dt);
       u.attackAnim = Math.max(0, u.attackAnim - dt);
@@ -540,7 +584,69 @@ export class Sim {
   }
 
   // ---------------- nibs
+  findFleePath(u, threat) {
+    const sx = Math.floor(u.x), sz = Math.floor(u.z);
+    if (!inb(sx, sz)) return null;
+    const start = idx(sx, sz);
+    const prev = new Int32Array(N * N).fill(-2);
+    const dist = new Int16Array(N * N).fill(-1);
+    prev[start] = -1; dist[start] = 0;
+    const q = [start];
+    const startThreatD = Math.hypot(sx + 0.5 - threat.x, sz + 0.5 - threat.z);
+    const heartTx = this.heart.x + 0.5, heartTz = this.heart.z + 1.5;
+    let best = start;
+    let bestScore = startThreatD * 2.0 - Math.hypot(sx + 0.5 - heartTx, sz + 0.5 - heartTz) * 0.45;
+    for (let qi = 0; qi < q.length; qi++) {
+      const c = q[qi];
+      const cd = dist[c];
+      if (cd >= 9) continue;
+      const cx = c % N, cz = Math.floor(c / N);
+      for (const [dx, dz] of D4) {
+        const nx = cx + dx, nz = cz + dz;
+        if (!inb(nx, nz) || !this.walkable(nx, nz)) continue;
+        const j = idx(nx, nz);
+        if (prev[j] !== -2) continue;
+        const td = Math.hypot(nx + 0.5 - threat.x, nz + 0.5 - threat.z);
+        if (td < Math.min(startThreatD - 0.3, 1.8)) continue;
+        prev[j] = c; dist[j] = cd + 1;
+        q.push(j);
+        const hd = Math.hypot(nx + 0.5 - heartTx, nz + 0.5 - heartTz);
+        const score = td * 2.0 - hd * 0.45;
+        if (score > bestScore) { bestScore = score; best = j; }
+      }
+    }
+    if (best === start) return null;
+    const path = [];
+    let k = best;
+    while (k !== start) { path.push([k % N + 0.5, Math.floor(k / N) + 0.5]); k = prev[k]; }
+    return path.reverse();
+  }
   updateNib(u, dt) {
+    // Immediate danger check: interrupt any job/movement and flee from nearby enemies
+    const dangerRange = u.state === 'flee' ? 5.5 : 4.5;
+    const threat = this.nearestEnemy(u, dangerRange);
+    const seesThreat = threat && (Math.hypot(threat.x - u.x, threat.z - u.z) < 2.5 || this.losClear(u.x, u.z, threat.x, threat.z));
+    if (seesThreat) {
+      if (u.state !== 'flee') {
+        if (u.carry > 0) { this.goldPile[idx(Math.floor(u.x), Math.floor(u.z))] += u.carry; u.carry = 0; }
+        u.job = null; u.purpose = 'flee'; u.state = 'flee'; u.path = null; u.fleeRepath = 0;
+      }
+      u.fleeT = 1.5;
+    }
+    if (u.state === 'flee') {
+      u.fleeT = (u.fleeT || 0) - dt;
+      u.fleeRepath = (u.fleeRepath || 0) - dt;
+      if (seesThreat && (!u.path || u.fleeRepath <= 0)) {
+        const fp = this.findFleePath(u, threat);
+        if (fp) { u.path = fp; u.pathI = 0; }
+        u.fleeRepath = 0.6;
+      }
+      const done = u.path ? this.follow(u, dt) : true;
+      if (!seesThreat && (u.fleeT <= 0 || done)) {
+        u.state = 'idle'; u.purpose = null; u.path = null; u.timer = 0.3;
+      }
+      return;
+    }
     if (u.state === 'goto') { if (this.follow(u, dt)) this.nibArrive(u); return; }
     if (u.state === 'haul') {
       if (this.follow(u, dt)) {
@@ -606,8 +712,11 @@ export class Sim {
       if (this.room[i] && !this.built[i] && busy('build', x, z) < 2) jobs.push({ type: 'build', x, z, pri: 2 });
       if (this.tiles[i] === DUG && this.claimable(x, z) && busy('claim', x, z) < 1) jobs.push({ type: 'claim', x, z, pri: this.claimMark[i] ? 1.5 : 3 });
     }
+    const heroes = this.heroes();
+    const nearHero = (x, z) => heroes.some((h) => Math.hypot(h.x - (x + 0.5), h.z - (z + 0.5)) < 4.5);
     jobs.sort((a, b) => a.pri - b.pri || (Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)));
-    for (const j of jobs.slice(0, 6)) {
+    for (const j of jobs.slice(0, 12)) {
+      if (nearHero(j.x, j.z)) continue;
       const ok = j.type === 'dig' ? this.goToAdjacent(u, j.x, j.z) : this.goTo(u, j.x, j.z);
       if (ok) { u.job = j; u.state = 'goto'; return; }
     }
@@ -680,14 +789,41 @@ export class Sim {
         const ra = KINDS[A.kind].radius * (1 + 0.06 * (A.level - 1)), rb = KINDS[B.kind].radius * (1 + 0.06 * (B.level - 1));
         let dx = B.x - A.x, dz = B.z - A.z;
         let d = Math.hypot(dx, dz);
-        const min = ra + rb;
+        let min = ra + rb;
+        const friendly = A.team === B.team;
+        const movingPair = A.moving || B.moving;
+        const opposing = A.moving && B.moving && ((A.vx || 0) * (B.vx || 0) + (A.vz || 0) * (B.vz || 0) < -0.2);
+        const stuck = (A.stuckT || 0) > 0.55 || (B.stuckT || 0) > 0.55;
+        if (friendly && movingPair) {
+          if (stuck) min *= 0.25;
+          else if (opposing) min *= 0.5;
+          else min *= 0.72;
+        }
         if (d >= min) continue;
-        if (d < 1e-4) { dx = 0.01; dz = 0.013; d = Math.hypot(dx, dz); }
+        if (d < 1e-4) {
+          const ang = ((A.id * 7 + B.id * 13) % 16) * (Math.PI / 8);
+          dx = Math.cos(ang) * 0.01; dz = Math.sin(ang) * 0.01; d = 0.01;
+        }
+        const nx = dx / d, nz = dz / d;
         const push = min - d;
         const heavy = (k) => (k === 'gnasher' || k === 'marshal' ? 3 : 1);
         const ma = heavy(A.kind), mb = heavy(B.kind);
-        A.x -= (dx / d) * push * (mb / (ma + mb)); A.z -= (dz / d) * push * (mb / (ma + mb));
-        B.x += (dx / d) * push * (ma / (ma + mb)); B.z += (dz / d) * push * (ma / (ma + mb));
+        const wa = mb / (ma + mb), wb = ma / (ma + mb);
+        if (friendly && movingPair) {
+          const stiff = stuck ? 0.25 : opposing ? 0.45 : 0.65;
+          const tx = -nz, tz = nx;
+          const slipDir = opposing
+            ? (((tx * (A.vz || 0) - tz * (A.vx || 0)) >= 0) ? 1 : -1)
+            : (A.id < B.id ? 1 : -1);
+          const slip = push * (opposing || stuck ? 0.55 : 0.25) * slipDir;
+          A.x -= (nx * push * stiff + tx * slip) * wa;
+          A.z -= (nz * push * stiff + tz * slip) * wa;
+          B.x += (nx * push * stiff + tx * slip) * wb;
+          B.z += (nz * push * stiff + tz * slip) * wb;
+        } else {
+          A.x -= nx * push * wa; A.z -= nz * push * wa;
+          B.x += nx * push * wb; B.z += nz * push * wb;
+        }
       }
       for (const u of us) this.pushOutOfWalls(u);
     }
