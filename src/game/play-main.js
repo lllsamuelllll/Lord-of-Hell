@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=28';
-import { Renderer3D } from './render3d.js?v=28';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=29';
+import { Renderer3D } from './render3d.js?v=29';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -53,6 +53,7 @@ function bindSim(s) {
     else if (type === 'sfx') sfx(d.name);
     else if (type === 'wave') { banner('⚔ WAVE ' + d.wave + ' / ' + TOTAL_WAVES + ' — ' + d.count + ' heroes!'); sfx('wave'); }
     else if (type === 'bolt' || type === 'chips' || type === 'feathers' || type === 'death' || type === 'dummyhit') view.addFx(type, d);
+    else if (type === 'gatefall') { if (d.left > 0) { banner('⛩ HERO PORTAL ' + (d.total - d.left) + ' / ' + d.total + ' DESTROYED!'); msg(d.left + ' Hero Portal' + (d.left > 1 ? 's' : '') + ' remain'); } view.addFx('death', { x: d.x + 0.5, z: d.z + 0.5, kind: 'knight' }); }
     else if (type === 'over') showEnd(d.win);
   });
 }
@@ -193,7 +194,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=28 gothic Court menus
+// ---------------------------------------------------------------- ?v=29 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -366,6 +367,8 @@ function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':'
 function updateHud() {
   if (!sim) return;
   if ($('lvChip')) $('lvChip').textContent = 'LV ' + sim.level;
+  { const lb = document.querySelector('#roomBar [data-room="library"]'); if (lb) lb.hidden = !sim.roomUnlocked('library'); }
+  if ($('gateChip')) { const multi = sim.gates.length > 1; $('gateChip').hidden = !multi; if (multi) $('gateChip').textContent = '⛩ ' + sim.gatesAlive + '/' + sim.gates.length; }
   $('goldChip').textContent = '🪙 ' + Math.floor(sim.gold) + ' / ' + sim.goldCap();
   $('monChip').textContent = '👹 ' + sim.monsters().length + ' / ' + sim.beds();
   $('heartChip').textContent = '♥ ' + Math.max(0, Math.round(sim.heartHp / sim.heartMax * 100)) + '%';

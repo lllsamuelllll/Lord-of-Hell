@@ -35,7 +35,7 @@ export const LEVELS = [
   {
     level: 2, name: 'Wider Cavern', sub: 'Broad chambers and an eastern Hero Gate.',
     gold: 230, gateHp: 620, firstRaid: 170, raidGap: 145,
-    heart: { x: 8, z: 17 }, portal: { x: 8, z: 13 }, gate: { x: 17, z: 3 },
+    heart: { x: 8, z: 17 }, portal: { x: 8, z: 13 }, gate: { x: 17, z: 3 }, gates: [{ x: 17, z: 3 }, { x: 4, z: 4 }],
     dugRects: [[11, 11, 15, 14], [14, 6, 17, 8]],
     bedrockRects: [[12, 8, 13, 9]],
     veins: [[3, 16], [3, 17], [4, 17], [13, 18], [14, 18], [15, 17], [4, 10], [5, 10], [6, 9], [16, 12], [17, 12], [18, 13], [10, 5], [11, 5], [12, 5], [19, 18], [20, 18]],
@@ -85,7 +85,7 @@ export const LEVELS = [
   {
     level: 5, name: 'Shattered Chasm', sub: 'An ancient bedrock wall splits the dungeon in two.',
     gold: 250, gateHp: 960, firstRaid: 155, raidGap: 130,
-    heart: { x: 11, z: 18 }, portal: { x: 11, z: 14 }, gate: { x: 11, z: 2 },
+    heart: { x: 11, z: 18 }, portal: { x: 11, z: 14 }, gate: { x: 11, z: 2 }, gates: [{ x: 11, z: 2 }, { x: 3, z: 3 }, { x: 20, z: 3 }],
     dugRects: [[3, 6, 4, 16], [19, 6, 20, 16], [7, 5, 16, 6]],
     bedrockRects: [[6, 9, 17, 10]],
     veins: [[5, 18], [5, 19], [17, 18], [17, 19], [6, 12], [7, 12], [16, 12], [17, 12], [9, 7], [10, 7], [13, 7], [14, 7], [3, 3], [4, 3], [19, 3], [20, 3]],
@@ -197,8 +197,9 @@ export const LEVELS = [
 ];
 export const TOTAL_WAVES = LEVELS[0].waves.length;
 
-export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35 };
-export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault' };
+export const ROOM_COST = { den: 40, hatchery: 55, train: 75, vault: 35, library: 60 };
+export const ROOM_NAME = { den: 'Den', hatchery: 'Hatchery', train: 'Training Room', vault: 'Vault', library: 'Library' };
+export const ROOM_UNLOCK = { library: 2 };
 const SELL_RATIO = 0.5;
 
 export const KINDS = {
@@ -225,6 +226,14 @@ export class Sim {
     this.listeners = [];
     if (saved) this.load(saved); else this.newGame(levelNum);
   }
+  get gate() { return this.gates.find((g) => !g.dead) || this.gates[0]; }
+  get gateHp() { return this.gates.reduce((a, g) => a + Math.max(0, g.hp), 0); }
+  set gateHp(v) { if (this.gates && this.gates[0]) { this.gates[0].hp = v; if (v <= 0) this.gates[0].dead = true; } }
+  get gateMax() { return this.gates.reduce((a, g) => a + g.maxHp, 0); }
+  set gateMax(v) {}
+  get gatesAlive() { return this.gates.filter((g) => !g.dead).length; }
+  hasConnectedRoom(type, minTiles) { return this.roomGroups(type).some((g) => g.length >= minTiles); }
+  roomUnlocked(type) { return (this.level || 1) >= (ROOM_UNLOCK[type] || 1); }
   get totalWaves() { return this.levelCfg ? this.levelCfg.waves.length : TOTAL_WAVES; }
   on(fn) { this.listeners.push(fn); }
   emit(type, data = {}) { for (const f of this.listeners) f(type, data); }
@@ -238,7 +247,6 @@ export class Sim {
     this.time = 0;
     this.gold = cfg.gold;
     this.heartMax = this.heartHp = Math.round(1200 * HP_MULT);
-    this.gateMax = this.gateHp = Math.round(cfg.gateHp * HP_MULT);
     this.wave = 0;
     this.nextWaveAt = cfg.firstRaid;
     this.warned = false;
@@ -280,9 +288,12 @@ export class Sim {
     for (let x = cx0; x <= cx1; x++) if (this.tiles[idx(x, this.portal.z)] === ROCK || this.tiles[idx(x, this.portal.z)] === DUG) set(x, this.portal.z, OWN);
     for (let z = cz0; z <= cz1; z++) if (this.tiles[idx(this.heart.x, z)] === ROCK || this.tiles[idx(this.heart.x, z)] === DUG) set(this.heart.x, z, OWN);
 
-    this.gate = { x: cfg.gate.x, z: cfg.gate.z };
-    for (let z = this.gate.z - 1; z <= this.gate.z + 1; z++) for (let x = this.gate.x - 1; x <= this.gate.x + 1; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, DUG);
-    set(this.gate.x, this.gate.z, GATE);
+    const ghp = Math.round(cfg.gateHp * HP_MULT);
+    this.gates = (cfg.gates || [cfg.gate]).map((g, i) => ({ id: i, x: g.x, z: g.z, hp: ghp, maxHp: ghp, dead: false }));
+    for (const g of this.gates) {
+      for (let z = g.z - 1; z <= g.z + 1; z++) for (let x = g.x - 1; x <= g.x + 1; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, DUG);
+      set(g.x, g.z, GATE);
+    }
 
     for (const [x, z] of cfg.veins) if (inb(x, z) && this.tiles[idx(x, z)] === ROCK) set(x, z, GOLD);
     this.goldValue = new Float32Array(N * N);
@@ -291,7 +302,7 @@ export class Sim {
     const hx = this.heart.x, hz = this.heart.z;
     for (let k = 0; k < 4; k++) this.spawn('nib', hx - 1 + (k % 2) * 2, hz - 1 + Math.floor(k / 2) * 2, 'ally');
     this.spawn('goblin', hx - 1, hz + 1, 'ally');
-    this.spawn('skeleton', hx + 1, hz + 1, 'ally');
+    this.spawn('goblin', hx + 1, hz + 1, 'ally');
     this.version = 1;
     this.assignBeds();
   }
@@ -479,6 +490,7 @@ export class Sim {
     const i = idx(x, z);
     if (this.tiles[i] !== OWN) { this.emit('msg', { text: 'Rooms can only be built on claimed floor' }); return false; }
     if (this.room[i]) { this.emit('msg', { text: 'That tile already has a room' }); return false; }
+    if (!this.roomUnlocked(type)) { this.emit('msg', { text: ROOM_NAME[type] + ' unlocks on Level ' + ROOM_UNLOCK[type] }); return false; }
     const cost = ROOM_COST[type];
     if (this.gold < cost) { this.emit('msg', { text: 'Not enough gold (' + cost + 'g)' }); return false; }
     this.gold -= cost;
@@ -562,7 +574,7 @@ export class Sim {
     this.separate();
     this.units = this.units.filter((u) => !u.dead || (u.deadT = (u.deadT || 0) + dt) < 1.2);
     if (this.heartHp <= 0 && !this.over) { this.over = 'lose'; this.emit('over', { win: false }); }
-    if (this.gateHp <= 0 && !this.over) { this.over = 'win'; this.emit('over', { win: true }); }
+    if (this.gates.every((g) => g.dead) && !this.over) { this.over = 'win'; this.emit('over', { win: true }); }
   }
 
   updateWaves() {
@@ -572,10 +584,12 @@ export class Sim {
       this.wave++;
       const comp = cfg.waves[this.wave - 1];
       this.heroLevel = cfg.heroLevels[this.wave - 1] || 1;
+      const live = this.gates.filter((g) => !g.dead);
+      const G = live.length ? live[this.wave % live.length] : this.gates[0];
       comp.forEach((k, i) => {
-        const sx = Math.max(1, Math.min(N - 2, this.gate.x + (i % 3) - 1));
-        const sz = Math.max(1, Math.min(N - 2, this.gate.z + 1 + Math.floor(i / 3)));
-        this.spawn(k, sx, this.walkable(sx, sz) ? sz : this.gate.z + 1, 'hero');
+        const sx = Math.max(1, Math.min(N - 2, G.x + (i % 3) - 1));
+        const sz = Math.max(1, Math.min(N - 2, G.z + 1 + Math.floor(i / 3)));
+        this.spawn(k, sx, this.walkable(sx, sz) ? sz : G.z + 1, 'hero');
       });
       this.nextWaveAt = this.time + cfg.raidGap;
       this.emit('wave', { wave: this.wave, count: comp.length });
@@ -586,13 +600,14 @@ export class Sim {
   }
 
   attractPool() {
-    const pool = ['goblin', 'skeleton'];
-    const hatch = this.finishedCount('hatchery'), train = this.finishedCount('train');
-    if (hatch >= 1) pool.push('lizard');
-    if (hatch >= 4) pool.push('wisp', 'lizard');
-    if (train >= 4) pool.push('gnasher');
-    if (train >= 4 && hatch >= 4) pool.push('warlock');
-    if (train >= 9) pool.push('gnasher', 'warlock');
+    // ?v=29 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    const L = this.level || 1, pool = [];
+    if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
+    if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
+    if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
+    if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
+    // L4+: Skeleton comes only from Prison conversion (?v=31) — never from the Portal
+    if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9)) pool.push('gnasher');
     return pool;
   }
   updatePortal(dt) {
@@ -603,6 +618,7 @@ export class Sim {
     const free = this.beds() - this.monsters().filter((m) => m.bed >= 0).length;
     if (free <= 0) { this.emit('msg', { text: 'No free bed — build more Den to attract monsters' }); this.portalTimer = 15; return; }
     const pool = this.attractPool();
+    if (!pool.length) { this.emit('msg', { text: 'Build a 2×2 Den or 2×2 Training Room to attract monsters' }); this.portalTimer = 20; return; }
     const kind = pool[Math.floor(this.rng() * pool.length)];
     const m = this.spawn(kind, this.portal.x, this.portal.z + 1, 'ally');
     this.recruitCount++;
@@ -637,12 +653,21 @@ export class Sim {
     let dmg = K.atk * lm * (0.85 + Math.random() * 0.3);
     if (u.team === 'ally' && (u.hunger > 0.85 || u.tired > 0.85)) dmg *= 0.75;
     if (u.slap > 0) dmg *= 1.2;
+    if (u.team === 'ally' && K.ranged && u.study) dmg += u.study;
     dmg = Math.max(1, Math.round(dmg));
     if (K.ranged) this.emit('bolt', { x: u.x, z: u.z, tx: target.x, tz: target.z, kind: u.kind });
     if (target.isHeart) { this.heartHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ff6a6a', 2.6); return; }
     if (target.isGate) {
-      this.gateHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ffd27a', 2.6);
-      if (this.gateHp <= 0 && u.team === 'ally') this.gainXp(u, 50);
+      const g = target.gate || this.gate;
+      if (g.dead) return;
+      g.hp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ffd27a', 2.6);
+      if (g.hp <= 0) {
+        g.hp = 0; g.dead = true;
+        if (u.team === 'ally') this.gainXp(u, 50);
+        this.tiles[idx(g.x, g.z)] = DUG; this.touch();
+        const left = this.gatesAlive;
+        this.emit('gatefall', { id: g.id, x: g.x, z: g.z, left, total: this.gates.length });
+      }
       return;
     }
     target.hp -= dmg; target.hurt = 2.5;
@@ -687,10 +712,10 @@ export class Sim {
       return;
     }
     // attack the hero gate when standing next to it
-    const gd = Math.hypot(this.gate.x + 0.5 - u.x, this.gate.z + 0.5 - u.z);
-    if (gd < 1.9 && this.gateHp > 0 && this.losClear(u.x, u.z, this.gate.x + 0.5, this.gate.z + 0.5)) {
-      this.doAttack(u, { isGate: true, x: this.gate.x + 0.5, z: this.gate.z + 0.5 });
-      return;
+    for (const g of this.gates) {
+      if (g.dead) continue;
+      const gd = Math.hypot(g.x + 0.5 - u.x, g.z + 0.5 - u.z);
+      if (gd < 1.9 && this.losClear(u.x, u.z, g.x + 0.5, g.z + 0.5)) { this.doAttack(u, { isGate: true, gate: g, x: g.x + 0.5, z: g.z + 0.5 }); return; }
     }
     if (u.state === 'sleep') {
       u.tired = Math.max(0, u.tired - dt * 0.05);
@@ -726,6 +751,14 @@ export class Sim {
       if (u.timer <= 0 || u.tired > 0.8 || u.hunger > 0.8) { u.state = 'idle'; u.slot = null; u.timer = 2; }
       return;
     }
+    if (u.state === 'study') {
+      u.timer -= dt; u.tired = Math.min(1, u.tired + dt * 0.003);
+      if (u.timer <= 0) {
+        u.state = 'idle'; u.purpose = null; u.timer = 2;
+        if (!u.study) { u.study = 1; this.pop(u.x, u.z, 'Studied · +1 bolt', '#b9a0ff', 1.9); this.emit('study', { id: u.id }); }
+      }
+      return;
+    }
     if (u.state === 'fight') u.state = 'idle';
     u.timer -= dt;
     if (u.timer > 0) return;
@@ -743,6 +776,10 @@ export class Sim {
         if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'eat'; u.slot = pick; return; }
       }
     }
+    if (u.kind === 'warlock' && Math.random() < (u.study ? 0.35 : 0.8)) {
+      const ls = this.roomTiles('library');
+      if (ls.length) { const pick = ls[Math.floor(Math.random() * ls.length)]; if (this.goTo(u, pick % N, Math.floor(pick / N))) { u.state = 'goto'; u.purpose = 'study'; return; } }
+    }
     if (u.level < 5 && Math.random() < 0.6) {
       const spot = this.findTrainSpot(u);
       if (spot && this.goTo(u, Math.floor(spot.x), Math.floor(spot.z))) { u.state = 'goto'; u.purpose = 'train'; u.slot = spot; return; }
@@ -758,6 +795,7 @@ export class Sim {
       const bx = u.bed % N, bz = Math.floor(u.bed / N);
       u.x = bx + 0.5; u.z = bz + 0.5; u.state = 'sleep'; u.face = 0;
     } else if (p === 'eat') { u.state = 'eat'; u.timer = 6; }
+    else if (p === 'study') { u.state = 'study'; u.timer = 14 + Math.random() * 6; u.attackAnim = 0; }
     else if (p === 'train' && u.slot) {
       if (this.walkable(Math.floor(u.slot.x), Math.floor(u.slot.z))) { u.x = u.slot.x; u.z = u.slot.z; }
       u.state = 'train'; u.timer = 25 + Math.random() * 15;
@@ -1052,18 +1090,20 @@ export class Sim {
   serialize() {
     const r3 = (a) => Array.from(a).map((v) => +(+v).toFixed(3));
     return JSON.stringify({
-      v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, wave: this.wave, nextWaveAt: this.nextWaveAt,
+      v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, gates: this.gates.map((g) => ({ id: g.id, hp: g.hp, dead: g.dead })), wave: this.wave, nextWaveAt: this.nextWaveAt,
       tiles: Array.from(this.tiles), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
       work: r3(this.work), goldPile: Array.from(this.goldPile), goldValue: Array.from(this.goldValue), bedOwner: Array.from(this.bedOwner),
       nibCost: this.nibCost, portalTimer: this.portalTimer, nextId: this.nextId, over: this.over, recruitCount: this.recruitCount,
-      units: this.units.filter((u) => !u.dead).map((u) => ({ id: u.id, kind: u.kind, team: u.team, x: +u.x.toFixed(3), z: +u.z.toFixed(3), level: u.level, xp: u.xp, hp: u.hp, maxHp: u.maxHp, hunger: +u.hunger.toFixed(3), tired: +u.tired.toFixed(3), carry: u.carry, bed: u.bed })),
+      units: this.units.filter((u) => !u.dead).map((u) => ({ id: u.id, kind: u.kind, team: u.team, x: +u.x.toFixed(3), z: +u.z.toFixed(3), level: u.level, xp: u.xp, hp: u.hp, maxHp: u.maxHp, hunger: +u.hunger.toFixed(3), tired: +u.tired.toFixed(3), carry: u.carry, bed: u.bed, study: u.study || 0 })),
     });
   }
   load(s) {
     const d = typeof s === 'string' ? JSON.parse(s) : s;
     this.newGame(d.level || 1);
-    for (const k of ['time', 'gold', 'heartHp', 'gateHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over']) if (d[k] !== undefined) this[k] = d[k];
+    for (const k of ['time', 'gold', 'heartHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over']) if (d[k] !== undefined) this[k] = d[k];
     this.recruitCount = d.recruitCount || 0;
+    if (Array.isArray(d.gates)) d.gates.forEach((sg, i) => { const g = this.gates[i]; if (g) { g.hp = sg.hp; g.dead = !!sg.dead; } });
+    else if (d.gateHp !== undefined) this.gateHp = d.gateHp; // pre-v29 save: single gate
     this.tiles = Uint8Array.from(d.tiles); this.mark = Uint8Array.from(d.mark); this.claimMark = Uint8Array.from(d.claimMark || new Array(N * N).fill(0));
     this.room = d.room; this.built = Uint8Array.from(d.built); this.work = Float32Array.from(d.work); this.goldPile = Float32Array.from(d.goldPile);
     this.goldValue = Float32Array.from(d.goldValue); this.bedOwner = Int32Array.from(d.bedOwner);

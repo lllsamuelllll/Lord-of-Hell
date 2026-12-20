@@ -58,7 +58,7 @@
     .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
     .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
 
-    /* ===== ?v=28 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
+    /* ===== ?v=29 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
     :root {
       --court-gold: #c59950; --court-gold-light: #ffe0a0; --court-gold-dark: #674323;
       --court-ivory: #f5e6c8; --court-plum: #21121f; --court-burgundy: #651c34;
@@ -199,7 +199,9 @@
       .court-screen .throne-actions button { min-height: 44px; font-size: 16px; }
     }
     #fps { position: fixed; right: 6px; bottom: 2px; font-size: 10px; color: #7fbf6a; z-index: 3; pointer-events: none; opacity: .7; }
-  </style>
+    #roomBar button[hidden], #gateChip[hidden] { display: none !important; }
+  #roomBar button small { font-size: 8px; white-space: nowrap; }
+</style>
 </head>
 <body>
   <canvas id="viewport"></canvas>
@@ -209,6 +211,7 @@
     <div class="chip" id="monChip">👹 0 / 0</div>
     <div class="chip heart" id="heartChip">♥ 100%</div>
     <div class="chip lv-chip" id="lvChip">LV 1</div>
+    <div class="chip lv-chip" id="gateChip" hidden>⛩ 1/1</div>
     <div class="chip wave" id="waveChip">⚔ 3:00</div>
     <div class="tools">
       <button class="mini" id="wallsBtn" title="Lower Walls / Top-Down">🧱</button><button class="mini" id="rotL">⟲</button><button class="mini" id="rotR">⟳</button>
@@ -221,9 +224,10 @@
   <div id="hint"></div>
   <div class="hud-bottom">
     <div class="bar rooms" id="roomBar" style="display:none">
-      <button data-room="den">DEN<small>40g</small></button>
-      <button data-room="hatchery">HATCHERY<small>55g</small></button>
-      <button data-room="train">TRAIN<small>75g</small></button>
+      <button data-room="den">DEN<small>40g · 2×2→Goblin</small></button>
+      <button data-room="train">TRAIN<small>75g · 2×2→Wisp</small></button>
+      <button data-room="library" hidden>LIBRARY<small>60g · 3×3→Warlock</small></button>
+      <button data-room="hatchery">HATCHERY<small>55g · Food · 3×3→Lizard L3</small></button>
       <button data-room="vault">VAULT<small>35g</small></button>
       <button data-room="sell">SELL<small>½ back</small></button>
       <button data-room="nib" id="nibBtn">NIB<small id="nibCost">150g</small></button>
@@ -313,6 +317,6 @@
       });
     })();
   </script>
-  <script type="module" src="./src/game/play-main.js?v=28"></script>
+  <script type="module" src="./src/game/play-main.js?v=29"></script>
 </body>
 </html>
