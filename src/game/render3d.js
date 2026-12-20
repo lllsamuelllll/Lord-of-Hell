@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=19).
+// Lord of Hell — playable 3D renderer (?v=20).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=19';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=19';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=19';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=19';
-import { createBuildScaffold } from '../models/rooms.js?v=19';
-import { glowSprite } from '../models/hero-common.js?v=19';
-import { createModel as createNib } from '../models/nib.js?v=19';
-import { createModel as createGoblin } from '../models/goblin.js?v=19';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=19';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=19';
-import { createModel as createWisp } from '../models/wisp.js?v=19';
-import { createModel as createWarlock } from '../models/warlock.js?v=19';
-import { createModel as createGnasher } from '../models/gnasher.js?v=19';
-import { createModel as createScout } from '../models/scout.js?v=19';
-import { createModel as createKnight } from '../models/knight.js?v=19';
-import { createModel as createMarshal } from '../models/marshal.js?v=19';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=19';
+import { buildEnvironment } from '../environment.js?v=20';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=20';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=20';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=20';
+import { createBuildScaffold } from '../models/rooms.js?v=20';
+import { glowSprite } from '../models/hero-common.js?v=20';
+import { createModel as createNib } from '../models/nib.js?v=20';
+import { createModel as createGoblin } from '../models/goblin.js?v=20';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=20';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=20';
+import { createModel as createWisp } from '../models/wisp.js?v=20';
+import { createModel as createWarlock } from '../models/warlock.js?v=20';
+import { createModel as createGnasher } from '../models/gnasher.js?v=20';
+import { createModel as createScout } from '../models/scout.js?v=20';
+import { createModel as createKnight } from '../models/knight.js?v=20';
+import { createModel as createMarshal } from '../models/marshal.js?v=20';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=20';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -51,264 +51,378 @@ function makeNoise(ctx, S, seed, alpha, dark = true) {
 }
 
 function buildTextures() {
-  const S = 256;
+  const S = 512;
 
-  // 1. Claimed gothic slate flagstones (diffuse + bump)
-  const cf = mkCanvas(S), cb = mkCanvas(S);
+  // shared helpers -------------------------------------------------
+  const rngFor = (seed) => { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, t) => '#' + a.map((v, k) => Math.round(v + (b[k] - v) * t).toString(16).padStart(2, '0')).join('');
+  // fine grain on diffuse + bump
+  const grain = (g, b, seed, n, amt) => {
+    const rnd = rngFor(seed);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 0.8 + rnd() * 2.2, d = rnd() > 0.5;
+      g.fillStyle = d ? 'rgba(0,0,0,' + (rnd() * amt).toFixed(3) + ')' : 'rgba(255,255,255,' + (rnd() * amt * 0.6).toFixed(3) + ')';
+      g.fillRect(x, y, r, r);
+      if (b) { const v = d ? 70 : 200; b.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (rnd() * 0.35).toFixed(3) + ')'; b.fillRect(x, y, r, r); }
+    }
+  };
+  // chiseled bevelled slab: lighter top-left edge, darker bottom-right edge, inner carved line
+  const bevel = (g, b, x, y, w, h, lw = 4) => {
+    g.lineWidth = lw;
+    g.strokeStyle = 'rgba(210,214,226,0.20)';
+    g.beginPath(); g.moveTo(x + lw / 2, y + h - lw); g.lineTo(x + lw / 2, y + lw / 2); g.lineTo(x + w - lw, y + lw / 2); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.beginPath(); g.moveTo(x + w - lw / 2, y + lw); g.lineTo(x + w - lw / 2, y + h - lw / 2); g.lineTo(x + lw, y + h - lw / 2); g.stroke();
+    if (b) {
+      b.fillStyle = '#cfcfcf'; b.fillRect(x + 2, y + 2, w - 4, h - 4);
+      b.strokeStyle = '#8a8a8a'; b.lineWidth = 3; b.strokeRect(x + 3, y + 3, w - 6, h - 6);
+    }
+  };
+  const rivet = (g, b, x, y, r = 5, col = '#6c707a') => {
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.arc(x + 1.5, y + 1.5, r + 1.5, 0, 7); g.fill();
+    g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.fillStyle = 'rgba(230,234,244,0.55)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.38, 0, 7); g.fill();
+    if (b) { b.fillStyle = '#ffffff'; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); }
+  };
+  const cracks = (g, b, seed, n, len, col = 'rgba(8,8,12,0.55)') => {
+    const rnd = rngFor(seed);
+    g.strokeStyle = col; g.lineWidth = 1.6;
+    for (let k = 0; k < n; k++) {
+      let x = rnd() * S, y = rnd() * S;
+      g.beginPath(); if (b) b.beginPath();
+      g.moveTo(x, y); if (b) b.moveTo(x, y);
+      const steps = 3 + Math.floor(rnd() * 3);
+      for (let s = 0; s < steps; s++) { x += (rnd() - 0.5) * len; y += (rnd() - 0.5) * len; g.lineTo(x, y); if (b) b.lineTo(x, y); }
+      g.stroke(); if (b) { b.strokeStyle = '#3a3a3a'; b.lineWidth = 2; b.stroke(); }
+    }
+  };
+  const pair = () => [mkCanvas(S), mkCanvas(S)];
+
+  // 1. CLAIMED FLOOR — dark weathered charcoal-slate flagstones, asymmetric chiseled slabs, corner rivets
+  const [cf, cb] = pair();
   {
     const g = cf.getContext('2d'), b = cb.getContext('2d');
-    g.fillStyle = '#171320'; g.fillRect(0, 0, S, S); // deep dark mortar
-    b.fillStyle = '#202020'; b.fillRect(0, 0, S, S);
-    const slabs = [
-      [6, 6, 118, 126, '#483f62'], [130, 6, 120, 98, '#3f3757'],
-      [6, 138, 96, 112, '#3c3452'], [108, 110, 142, 140, '#4d4368'],
-    ];
-    for (const [x, y, w, h, col] of slabs) {
-      g.fillStyle = col; g.fillRect(x, y, w, h);
-      // subtle beveled highlight on top-left & shadow on bottom-right
-      g.strokeStyle = 'rgba(180,165,220,0.22)'; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(x + 2, y + h - 2); g.lineTo(x + 2, y + 2); g.lineTo(x + w - 2, y + 2); g.stroke();
-      g.strokeStyle = 'rgba(10,6,18,0.45)'; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(x + w - 2, y + 2); g.lineTo(x + w - 2, y + h - 2); g.lineTo(x + 2, y + h - 2); g.stroke();
-      // carved inner trim line
-      g.strokeStyle = 'rgba(20,14,32,0.35)'; g.lineWidth = 2;
-      g.strokeRect(x + 10, y + 10, w - 20, h - 20);
-      // bump slab raised
-      b.fillStyle = '#d4d4d4'; b.fillRect(x + 2, y + 2, w - 4, h - 4);
-      b.strokeStyle = '#707070'; b.lineWidth = 2; b.strokeRect(x + 10, y + 10, w - 20, h - 20);
-    }
-    // micro cracks & stone grit
-    g.strokeStyle = 'rgba(14,10,22,0.5)'; g.lineWidth = 1.5;
-    b.strokeStyle = '#383838'; b.lineWidth = 1.5;
-    for (const pts of [[[22, 40], [45, 58], [52, 85]], [[180, 140], [202, 165], [190, 198]], [[155, 25], [176, 48], [210, 52]]]) {
-      g.beginPath(); b.beginPath();
-      pts.forEach(([px, py], k) => { if (k === 0) { g.moveTo(px, py); b.moveTo(px, py); } else { g.lineTo(px, py); b.lineTo(px, py); } });
-      g.stroke(); b.stroke();
-    }
-    makeNoise(g, S, 101, 0.14, true);
-    makeNoise(g, S, 202, 0.08, false);
-    makeNoise(b, S, 303, 0.22, true);
-  }
-
-  // 2. Dug earth floor (warm packed cave dirt + pebbles + scrape marks)
-  const df = mkCanvas(S), db = mkCanvas(S);
-  {
-    const g = df.getContext('2d'), b = db.getContext('2d');
-    g.fillStyle = '#5c4634'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
-    let s = 777;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (let i = 0; i < 65; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 8 + rnd() * 24;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(42,28,18,0.22)' : 'rgba(130,98,68,0.2)';
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      b.fillStyle = rnd() > 0.5 ? 'rgba(50,50,50,0.25)' : 'rgba(200,200,200,0.22)';
-      b.beginPath(); b.arc(x, y, r * 0.7, 0, Math.PI * 2); b.fill();
-    }
-    // pickaxe scrape marks
-    g.strokeStyle = 'rgba(32,20,12,0.3)'; g.lineWidth = 2;
-    for (let i = 0; i < 18; i++) {
-      const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26); g.stroke();
-    }
-    // pebbles
-    for (let i = 0; i < 70; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 5;
-      g.fillStyle = rnd() > 0.4 ? '#755e4a' : '#3d2e22';
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      b.fillStyle = '#dadada';
-      b.beginPath(); b.arc(x, y, r, 0, Math.PI * 2); b.fill();
-    }
-    makeNoise(g, S, 404, 0.16, true);
-  }
-
-  // 3. Volcanic basalt rock wall (stratified dark rock + glowing magma cracks)
-  const rf = mkCanvas(S), rb = mkCanvas(S), re = mkCanvas(S);
-  {
-    const g = rf.getContext('2d'), b = rb.getContext('2d'), e = re.getContext('2d');
-    g.fillStyle = '#332428'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#7a7a7a'; b.fillRect(0, 0, S, S);
-    e.fillStyle = '#000000'; e.fillRect(0, 0, S, S);
-    let s = 909;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    // horizontal basalt strata bands
-    for (let y = 0; y < S; y += 22) {
-      const h = 16 + rnd() * 14;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(68,48,50,0.45)' : 'rgba(22,14,18,0.45)';
-      g.fillRect(0, y, S, h);
-      b.fillStyle = rnd() > 0.5 ? '#a8a8a8' : '#585858';
-      b.fillRect(0, y, S, h - 3);
-    }
-    // dark rock facets
-    for (let i = 0; i < 40; i++) {
-      const x = rnd() * S, y = rnd() * S, w = 22 + rnd() * 44, h = 14 + rnd() * 28;
-      g.fillStyle = rnd() > 0.5 ? 'rgba(85,62,60,0.28)' : 'rgba(18,12,16,0.38)';
-      g.fillRect(x, y, w, h);
-      b.fillStyle = rnd() > 0.5 ? '#c0c0c0' : '#404040';
-      b.fillRect(x, y, w, h);
-    }
-    // glowing amber/lava fissures
-    for (const pts of [[[18, 32], [70, 56], [110, 44], [164, 78]], [[90, 170], [142, 198], [210, 182], [244, 212]]]) {
-      e.strokeStyle = '#ff6a18'; e.lineWidth = 4; e.lineCap = 'round';
-      g.strokeStyle = '#ff7e28'; g.lineWidth = 3;
-      b.strokeStyle = '#181818'; b.lineWidth = 5;
-      e.beginPath(); g.beginPath(); b.beginPath();
-      pts.forEach(([px, py], k) => {
-        if (k === 0) { e.moveTo(px, py); g.moveTo(px, py); b.moveTo(px, py); }
-        else { e.lineTo(px, py); g.lineTo(px, py); b.lineTo(px, py); }
-      });
-      e.stroke(); g.stroke(); b.stroke();
-      e.strokeStyle = '#ffd068'; e.lineWidth = 1.5; e.stroke();
-    }
-    makeNoise(g, S, 505, 0.18, true);
-  }
-
-  // 4. Dungeon brick masonry (wall facings bordering claimed rooms)
-  const bf = mkCanvas(S), bb = mkCanvas(S);
-  {
-    const g = bf.getContext('2d'), b = bb.getContext('2d');
-    g.fillStyle = '#15101b'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#202020'; b.fillRect(0, 0, S, S);
-    const rows = 6, cols = 4, rh = S / rows, cw = S / cols;
-    const pals = ['#362f46', '#2e283c', '#3d3550', '#2a2436', '#423a56'];
-    for (let r = 0; r < rows; r++) {
-      const off = (r % 2) * (cw * 0.5);
-      for (let c = -1; c <= cols; c++) {
-        const x = c * cw + off + 3, y = r * rh + 3, w = cw - 6, h = rh - 6;
-        g.fillStyle = pals[(r * 5 + c + 10) % pals.length];
-        g.fillRect(x, y, w, h);
-        g.strokeStyle = 'rgba(170,155,210,0.18)'; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y); g.lineTo(x + w, y); g.stroke();
-        b.fillStyle = '#d0d0d0'; b.fillRect(x, y, w, h);
+    g.fillStyle = '#101116'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#181818'; b.fillRect(0, 0, S, S);
+    const lo = hex('#2a2b31'), hi = hex('#40424b'), warm = hex('#45403a');
+    const rnd = rngFor(31);
+    const cols = [[0, 176, 330, 512], [0, 150, 318, 512], [0, 196, 352, 512]];
+    const rows = [0, 160, 344, 512];
+    for (let r = 0; r < 3; r++) {
+      const y0 = rows[r], y1 = rows[r + 1];
+      const xs = cols[r];
+      for (let c = 0; c < xs.length - 1; c++) {
+        const x = xs[c] + 5, y = y0 + 5, w = xs[c + 1] - xs[c] - 10, h = y1 - y0 - 10;
+        let col = mix(lo, hi, rnd());
+        if (rnd() > 0.72) col = mix(hex(col), warm, 0.45);
+        g.fillStyle = col; g.fillRect(x, y, w, h);
+        // mottled weathering patches
+        for (let k = 0; k < 5; k++) {
+          g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,250,235,0.05)';
+          g.beginPath(); g.ellipse(x + rnd() * w, y + rnd() * h, 12 + rnd() * 30, 8 + rnd() * 20, rnd() * 3, 0, 7); g.fill();
+        }
+        bevel(g, b, x, y, w, h, 5);
+        // subtle chiseled inner trim
+        g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 2; g.strokeRect(x + 14, y + 14, w - 28, h - 28);
+        g.strokeStyle = 'rgba(220,222,232,0.07)'; g.lineWidth = 1.5; g.strokeRect(x + 16, y + 16, w - 30, h - 30);
       }
     }
-    makeNoise(g, S, 606, 0.15, true);
-    makeNoise(b, S, 607, 0.2, true);
+    // corner iron rivets at slab intersections
+    for (const [x, y] of [[8, 8], [176, 8], [330, 8], [504, 8], [8, 160], [150, 160], [318, 160], [504, 160], [8, 344], [196, 344], [352, 344], [504, 344], [8, 504], [504, 504]]) rivet(g, b, x, y, 5.5);
+    cracks(g, b, 77, 7, 40);
+    grain(g, b, 101, 5200, 0.16);
   }
 
-  // 5. Gold vein rock (dark rock laced with bright unmistakable metallic gold veins)
-  const gf = mkCanvas(S), gb = mkCanvas(S), ge = mkCanvas(S);
+  // 2. DUG EARTH — matte dark cavern soil, pebbled grit, micro-stones
+  const [df, db] = pair();
+  {
+    const g = df.getContext('2d'), b = db.getContext('2d');
+    g.fillStyle = '#2b241e'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#808080'; b.fillRect(0, 0, S, S);
+    const rnd = rngFor(777);
+    for (let i = 0; i < 90; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 46;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(20,16,12,0.32)' : 'rgba(59,49,40,0.26)';
+      g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill();
+    }
+    // pickaxe scrape marks
+    g.strokeStyle = 'rgba(18,13,9,0.35)'; g.lineWidth = 3;
+    for (let i = 0; i < 22; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); g.stroke(); }
+    // pebbles & micro-stones
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 7, big = r > 5.5;
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(x + 1.5, y + 1.8, r, r * 0.8, 0, 0, 7); g.fill();
+      g.fillStyle = big ? (rnd() > 0.5 ? '#453c32' : '#36302a') : (rnd() > 0.5 ? '#4c433a' : '#26201b');
+      g.beginPath(); g.ellipse(x, y, r, r * 0.8, rnd() * 3, 0, 7); g.fill();
+      g.fillStyle = 'rgba(190,176,156,0.22)'; g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.3, r * 0.45, r * 0.3, 0, 0, 7); g.fill();
+      b.fillStyle = big ? '#d8d8d8' : '#b0b0b0'; b.beginPath(); b.ellipse(x, y, r, r * 0.8, 0, 0, 7); b.fill();
+    }
+    grain(g, b, 404, 9000, 0.22);
+  }
+
+  // 3. VOLCANIC BASALT ROCK — dark faceted obsidian-basalt, chiseled facets, faint magma seams
+  const [rf, rb] = pair(); const re = mkCanvas(S);
+  {
+    const g = rf.getContext('2d'), b = rb.getContext('2d'), e = re.getContext('2d');
+    g.fillStyle = '#1d1b22'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#707070'; b.fillRect(0, 0, S, S);
+    e.fillStyle = '#000000'; e.fillRect(0, 0, S, S);
+    const rnd = rngFor(909);
+    // jagged polygonal facets
+    for (let i = 0; i < 70; i++) {
+      const cx = rnd() * S, cy = rnd() * S, r = 26 + rnd() * 60, n = 5 + Math.floor(rnd() * 3);
+      const pts = [];
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rnd() * 0.4; const rr = r * (0.65 + rnd() * 0.5); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.8]); }
+      const v = rnd();
+      const col = v > 0.66 ? 'rgba(62,60,72,0.55)' : v > 0.33 ? 'rgba(40,38,48,0.5)' : 'rgba(10,9,13,0.55)';
+      const bv = v > 0.66 ? '#b4b4b4' : v > 0.33 ? '#8a8a8a' : '#484848';
+      for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+        g.fillStyle = col; g.beginPath(); b.beginPath();
+        pts.forEach(([px, py], k) => { if (k === 0) { g.moveTo(px + ox, py + oy); b.moveTo(px + ox, py + oy); } else { g.lineTo(px + ox, py + oy); b.lineTo(px + ox, py + oy); } });
+        g.closePath(); b.closePath(); g.fill(); b.fillStyle = bv; b.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.lineWidth = 2.5; g.stroke();
+      }
+    }
+    // faint warm magma seams
+    for (const pts of [[[30, 70], [120, 110], [190, 90], [280, 150]], [[180, 340], [270, 390], [400, 360], [480, 420]]]) {
+      e.strokeStyle = '#c8480c'; e.lineWidth = 5; e.lineCap = 'round';
+      g.strokeStyle = 'rgba(255,110,40,0.55)'; g.lineWidth = 3.5;
+      e.beginPath(); g.beginPath();
+      pts.forEach(([px, py], k) => { if (k === 0) { e.moveTo(px, py); g.moveTo(px, py); } else { e.lineTo(px, py); g.lineTo(px, py); } });
+      e.stroke(); g.stroke();
+    }
+    cracks(g, b, 55, 10, 60);
+    grain(g, b, 505, 7000, 0.2);
+  }
+
+  // 4. REINFORCED GOTHIC STONE-BRICK WALL — staggered ashlar blocks, deep mortar
+  const [bf, bb] = pair();
+  {
+    const g = bf.getContext('2d'), b = bb.getContext('2d');
+    g.fillStyle = '#0d0d11'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#141414'; b.fillRect(0, 0, S, S);
+    const rows = 6, rh = S / rows;
+    const rnd = rngFor(606);
+    const lo = hex('#2a2c33'), hi = hex('#43464f');
+    for (let r = 0; r < rows; r++) {
+      const widths = r % 2 ? [150, 190, 172] : [200, 140, 172];
+      let x0 = r % 2 ? -70 : 0;
+      for (let c = 0; c < 4; c++) {
+        const wdt = widths[c % widths.length];
+        const x = x0 + 5, y = r * rh + 5, w = wdt - 10, h = rh - 10;
+        for (const ox of [0, S, -S]) {
+          if (x + ox > S || x + ox + w < 0) continue;
+          g.fillStyle = mix(lo, hi, rnd()); g.fillRect(x + ox, y, w, h);
+          for (let k = 0; k < 4; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,250,240,0.05)'; g.beginPath(); g.ellipse(x + ox + rnd() * w, y + rnd() * h, 10 + rnd() * 24, 6 + rnd() * 12, 0, 0, 7); g.fill(); }
+          bevel(g, b, x + ox, y, w, h, 6);
+          // chisel marks
+          g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 1.5;
+          for (let k = 0; k < 3; k++) { const cx = x + ox + 16 + rnd() * (w - 40), cy = y + 12 + rnd() * (h - 24); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 14 + rnd() * 10, cy + (rnd() - 0.5) * 6); g.stroke(); }
+        }
+        x0 += wdt;
+      }
+    }
+    cracks(g, b, 66, 6, 36);
+    grain(g, b, 607, 6000, 0.16);
+  }
+
+  // 5. GOLD VEIN ROCK — dark basalt with gold streaks (ore itself is 3D faceted nuggets)
+  const [gf, gb] = pair(); const ge = mkCanvas(S);
   {
     const g = gf.getContext('2d'), b = gb.getContext('2d'), e = ge.getContext('2d');
     g.drawImage(rf, 0, 0); b.drawImage(rb, 0, 0);
     e.fillStyle = '#000000'; e.fillRect(0, 0, S, S);
     const veins = [
-      [[10, 42], [75, 70], [135, 50], [210, 95], [248, 84]],
-      [[16, 155], [90, 132], [160, 178], [236, 154]],
-      [[48, 12], [68, 92], [44, 180], [82, 242]],
-      [[168, 16], [192, 118], [154, 232]],
+      [[10, 80], [140, 140], [260, 100], [410, 190], [500, 170]],
+      [[30, 320], [180, 270], [320, 360], [480, 310]],
+      [[100, 10], [140, 180], [90, 360], [160, 500]],
+      [[340, 20], [390, 230], [320, 470]],
     ];
     for (const pts of veins) {
-      g.strokeStyle = '#ffd448'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
-      e.strokeStyle = '#c88810'; e.lineWidth = 9; e.lineCap = 'round'; e.lineJoin = 'round';
-      b.strokeStyle = '#ffffff'; b.lineWidth = 10;
-      g.beginPath(); e.beginPath(); b.beginPath();
-      pts.forEach(([px, py], k) => {
-        if (k === 0) { g.moveTo(px, py); e.moveTo(px, py); b.moveTo(px, py); }
-        else { g.lineTo(px, py); e.lineTo(px, py); b.lineTo(px, py); }
-      });
-      g.stroke(); e.stroke(); b.stroke();
-      g.strokeStyle = '#fff0a0'; g.lineWidth = 3.5; g.stroke();
-    }
-    // glittering gold chunks
-    for (const [cx, cy, r] of [[68, 66, 13], [165, 176, 15], [195, 92, 12], [58, 170, 11], [128, 118, 14]]) {
-      g.fillStyle = '#ffdf66'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff6c2'; g.beginPath(); g.arc(cx - 3, cy - 3, r * 0.45, 0, Math.PI * 2); g.fill();
-      e.fillStyle = '#d49618'; e.beginPath(); e.arc(cx, cy, r, 0, Math.PI * 2); e.fill();
+      g.strokeStyle = '#b8861e'; g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round';
+      e.strokeStyle = '#6a4408'; e.lineWidth = 10; e.lineCap = 'round'; e.lineJoin = 'round';
+      g.beginPath(); e.beginPath();
+      pts.forEach(([px, py], k) => { if (k === 0) { g.moveTo(px, py); e.moveTo(px, py); } else { g.lineTo(px, py); e.lineTo(px, py); } });
+      g.stroke(); e.stroke();
+      g.strokeStyle = '#ffd45a'; g.lineWidth = 4; g.stroke();
     }
   }
 
-  // 6. Den floor (warm dark timber floorboards + crimson/plum woven rug trim)
-  const dnf = mkCanvas(S), dnb = mkCanvas(S);
+  // 6. DEN / LAIR — crimson rug with gold-embroidered trim over charcoal-slate stone border
+  const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
-    g.fillStyle = '#4e3120'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#909090'; b.fillRect(0, 0, S, S);
-    const planks = 6, pw = S / planks;
-    const wcols = ['#5d3a26', '#4f3120', '#67412b', '#553523'];
-    for (let p = 0; p < planks; p++) {
-      g.fillStyle = wcols[p % wcols.length];
-      g.fillRect(p * pw + 2, 0, pw - 4, S);
-      g.fillStyle = '#24140c'; g.fillRect(p * pw, 0, 3, S);
-      b.fillStyle = '#c8c8c8'; b.fillRect(p * pw + 2, 0, pw - 4, S);
-      b.fillStyle = '#282828'; b.fillRect(p * pw, 0, 3, S);
-      // wood grain lines
-      g.strokeStyle = 'rgba(30,14,6,0.22)'; g.lineWidth = 1.5;
-      for (let k = 0; k < 4; k++) {
-        const gx = p * pw + 6 + k * 9;
-        g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx + 2, S); g.stroke();
-      }
+    g.drawImage(cf, 0, 0); b.drawImage(cb, 0, 0);
+    const B = 64; // stone border width
+    // rug shadow on stone
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(B - 4, B - 2, S - 2 * B + 12, S - 2 * B + 12);
+    g.fillStyle = '#6e1420'; g.fillRect(B, B, S - 2 * B, S - 2 * B);
+    // woven texture
+    const rnd = rngFor(701);
+    for (let y = B; y < S - B; y += 4) { g.fillStyle = (y / 4) % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(255,120,120,0.05)'; g.fillRect(B, y, S - 2 * B, 2); }
+    for (let x = B; x < S - B; x += 4) { g.fillStyle = (x / 4) % 2 ? 'rgba(0,0,0,0.05)' : 'rgba(255,140,120,0.035)'; g.fillRect(x, B, 2, S - 2 * B); }
+    for (let k = 0; k < 400; k++) { g.fillStyle = rnd() > 0.5 ? 'rgba(40,4,8,0.18)' : 'rgba(170,50,60,0.12)'; g.fillRect(B + rnd() * (S - 2 * B), B + rnd() * (S - 2 * B), 3, 2); }
+    // subtle central medallion
+    g.strokeStyle = 'rgba(190,140,60,0.22)'; g.lineWidth = 4;
+    g.beginPath(); g.arc(S / 2, S / 2, 90, 0, 7); g.stroke();
+    g.beginPath(); g.arc(S / 2, S / 2, 60, 0, 7); g.stroke();
+    // gold embroidered trim
+    const gold = (lw, inset, col) => { g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(inset, inset, S - 2 * inset, S - 2 * inset); };
+    gold(9, B + 12, '#a87a26'); gold(4, B + 12, '#e2b24c');
+    gold(3, B + 28, '#c99838');
+    // embroidered corner flourishes
+    for (const [cx, cy, sx, sy] of [[B + 12, B + 12, 1, 1], [S - B - 12, B + 12, -1, 1], [B + 12, S - B - 12, 1, -1], [S - B - 12, S - B - 12, -1, -1]]) {
+      g.fillStyle = '#e2b24c'; g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.restore();
+      g.fillStyle = '#6e1420'; g.save(); g.translate(cx, cy); g.rotate(Math.PI / 4); g.fillRect(-4, -4, 8, 8); g.restore();
+      g.strokeStyle = '#d8a840'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(cx + sx * 26, cy + sy * 8); g.quadraticCurveTo(cx + sx * 30, cy + sy * 30, cx + sx * 8, cy + sy * 26); g.stroke();
     }
-    // warm woven crimson-plum rug border & center carpet accent
-    g.fillStyle = 'rgba(116,38,62,0.58)';
-    g.fillRect(18, 18, S - 36, S - 36);
-    g.strokeStyle = '#d29b4a'; g.lineWidth = 5;
-    g.strokeRect(24, 24, S - 48, S - 48);
-    g.strokeStyle = '#8b243c'; g.lineWidth = 3;
-    g.strokeRect(34, 34, S - 68, S - 68);
-    makeNoise(g, S, 701, 0.1, true);
+    // corner stone posts on the slate border
+    for (const [cx, cy] of [[32, 32], [S - 32, 32], [32, S - 32], [S - 32, S - 32]]) {
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(cx - 20, cy - 18, 44, 44);
+      g.fillStyle = '#3a3d46'; g.fillRect(cx - 22, cy - 22, 44, 44);
+      bevel(g, null, cx - 22, cy - 22, 44, 44, 5);
+      g.fillStyle = '#4a4d57'; g.fillRect(cx - 14, cy - 14, 28, 28);
+    }
+    b.fillStyle = '#e0e0e0'; b.fillRect(B, B, S - 2 * B, S - 2 * B);
+    b.fillStyle = '#f4f4f4'; for (const [cx, cy] of [[32, 32], [S - 32, 32], [32, S - 32], [S - 32, S - 32]]) b.fillRect(cx - 22, cy - 22, 44, 44);
   }
 
-  // 7. Hatchery floor (earthy straw-strewn cobble + timber border)
-  const hf = mkCanvas(S), hb = mkCanvas(S);
+  // 7. HATCHERY — dark cavern soil with tufts of golden straw, weathered timber curb border
+  const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
-    g.fillStyle = '#4e4028'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#707070'; b.fillRect(0, 0, S, S);
-    let s = 808;
-    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (let i = 0; i < 42; i++) {
-      const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 14;
-      g.fillStyle = rnd() > 0.5 ? '#665436' : '#58472c';
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      b.fillStyle = '#b8b8b8'; b.beginPath(); b.arc(x, y, r * 0.85, 0, Math.PI * 2); b.fill();
-    }
-    // scattered golden straw stalks
-    for (let i = 0; i < 95; i++) {
-      const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI, len = 14 + rnd() * 20;
-      g.strokeStyle = rnd() > 0.4 ? '#c4a24a' : '#a88432'; g.lineWidth = 2.2;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
-    }
-    g.strokeStyle = '#5c3c20'; g.lineWidth = 10; g.strokeRect(5, 5, S - 10, S - 10);
+    g.drawImage(df, 0, 0); b.drawImage(db, 0, 0);
+    const rnd = rngFor(808);
+    const tuft = (cx, cy, s) => {
+      b.fillStyle = '#b8b8b8'; b.beginPath(); b.ellipse(cx, cy, 46 * s, 36 * s, 0, 0, 7); b.fill();
+      for (let k = 0; k < 46; k++) {
+        const a = rnd() * Math.PI * 2, len = (22 + rnd() * 30) * s;
+        const x0 = cx + (rnd() - 0.5) * 16 * s, y0 = cy + (rnd() - 0.5) * 12 * s;
+        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(x0 + 2, y0 + 2); g.lineTo(x0 + Math.cos(a) * len + 2, y0 + Math.sin(a) * len * 0.8 + 2); g.stroke();
+        const v = rnd();
+        g.strokeStyle = v > 0.66 ? '#d8b25a' : v > 0.33 ? '#b8903e' : '#8e6c2a'; g.lineWidth = 2.6;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * len, y0 + Math.sin(a) * len * 0.8); g.stroke();
+      }
+    };
+    for (const [cx, cy] of [[150, 150], [360, 140], [250, 260], [140, 370], [370, 360]]) tuft(cx, cy, 1);
+    for (const [cx, cy] of [[256, 90], [90, 256], [420, 256], [256, 420]]) tuft(cx, cy, 0.7);
+    // loose straw
+    for (let i = 0; i < 70; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI, len = 14 + rnd() * 26; g.strokeStyle = rnd() > 0.5 ? 'rgba(200,160,80,0.7)' : 'rgba(150,115,50,0.7)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); }
+    // timber curb border
+    const T = 40;
+    const wood = (x, y, w, h, horiz) => {
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 4, y + 5, w, h);
+      const grd = horiz ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
+      grd.addColorStop(0, '#6a4a2c'); grd.addColorStop(0.5, '#553a22'); grd.addColorStop(1, '#3a2616');
+      g.fillStyle = grd; g.fillRect(x, y, w, h);
+      g.strokeStyle = 'rgba(20,10,4,0.4)'; g.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) { g.beginPath(); if (horiz) { const yy = y + 6 + k * 8; g.moveTo(x, yy); g.bezierCurveTo(x + w * 0.3, yy + 3, x + w * 0.6, yy - 3, x + w, yy); } else { const xx = x + 6 + k * 8; g.moveTo(xx, y); g.bezierCurveTo(xx + 3, y + h * 0.3, xx - 3, y + h * 0.6, xx, y + h); } g.stroke(); }
+      b.fillStyle = '#e6e6e6'; b.fillRect(x, y, w, h);
+    };
+    wood(0, 0, S, T, true); wood(0, S - T, S, T, true); wood(0, 0, T, S, false); wood(S - T, 0, T, S, false);
+    for (const [cx, cy] of [[20, 20], [S - 20, 20], [20, S - 20], [S - 20, S - 20]]) { g.fillStyle = '#74502f'; g.fillRect(cx - 22, cy - 22, 44, 44); bevel(g, b, cx - 22, cy - 22, 44, 44, 4); rivet(g, null, cx, cy, 5, '#3a3028'); }
   }
 
-  // 8. Training Room floor (scuffed dark arena flagstones + iron-studded ring)
-  const tf = mkCanvas(S), tb = mkCanvas(S);
+  // 8. TRAINING ROOM — dark charcoal battle stone, inlaid concentric bronze target rings, radial crossbars, riveted corner plates
+  const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
     g.drawImage(cf, 0, 0); b.drawImage(cb, 0, 0);
-    g.fillStyle = 'rgba(78,66,58,0.28)'; g.fillRect(0, 0, S, S);
-    g.strokeStyle = '#7c7684'; g.lineWidth = 8;
-    g.beginPath(); g.arc(S / 2, S / 2, S * 0.36, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = '#2c2832'; g.lineWidth = 2;
-    g.beginPath(); g.arc(S / 2, S / 2, S * 0.36, 0, Math.PI * 2); g.stroke();
-    // iron studs around ring
-    for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4;
-      const sx = S / 2 + Math.cos(a) * S * 0.36, sy = S / 2 + Math.sin(a) * S * 0.36;
-      g.fillStyle = '#c4beca'; g.beginPath(); g.arc(sx, sy, 4, 0, Math.PI * 2); g.fill();
-      b.fillStyle = '#ffffff'; b.beginPath(); b.arc(sx, sy, 4, 0, Math.PI * 2); b.fill();
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 0, S, S);
+    const C = S / 2;
+    const bronze = (r, lw) => {
+      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = lw + 3; g.beginPath(); g.arc(C + 2, C + 2, r, 0, 7); g.stroke();
+      g.strokeStyle = '#6e4e22'; g.lineWidth = lw; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke();
+      g.strokeStyle = '#b98a42'; g.lineWidth = lw * 0.55; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke();
+      g.strokeStyle = '#e0b366'; g.lineWidth = lw * 0.18; g.beginPath(); g.arc(C, C, r - lw * 0.2, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
+      b.strokeStyle = '#f0f0f0'; b.lineWidth = lw; b.beginPath(); b.arc(C, C, r, 0, 7); b.stroke();
+    };
+    // radial crossbars (under rings)
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2;
+      g.save(); g.translate(C, C); g.rotate(a);
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(40, -9, 206, 22);
+      g.fillStyle = '#7a5828'; g.fillRect(36, -11, 206, 22);
+      g.fillStyle = '#b98a42'; g.fillRect(36, -8, 206, 10);
+      g.fillStyle = '#e0b366'; g.fillRect(36, -8, 206, 3);
+      b.fillStyle = '#eeeeee'; b.fillRect(36, -11, 206, 22);
+      g.restore();
+    }
+    bronze(196, 16); bronze(112, 14);
+    // center hub
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.arc(C + 2, C + 2, 40, 0, 7); g.fill();
+    g.fillStyle = '#7a5828'; g.beginPath(); g.arc(C, C, 40, 0, 7); g.fill();
+    g.fillStyle = '#2e3038'; g.beginPath(); g.arc(C, C, 28, 0, 7); g.fill();
+    g.strokeStyle = '#c9984e'; g.lineWidth = 4; g.beginPath(); g.arc(C, C, 28, 0, 7); g.stroke();
+    b.fillStyle = '#f0f0f0'; b.beginPath(); b.arc(C, C, 40, 0, 7); b.fill();
+    // riveted corner plates
+    for (const [cx, cy] of [[44, 44], [S - 44, 44], [44, S - 44], [S - 44, S - 44]]) {
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(cx - 28, cy - 26, 62, 62);
+      g.fillStyle = '#33363e'; g.fillRect(cx - 31, cy - 31, 62, 62);
+      g.strokeStyle = '#5a5e68'; g.lineWidth = 3; g.strokeRect(cx - 31, cy - 31, 62, 62);
+      bevel(g, b, cx - 31, cy - 31, 62, 62, 4);
+      for (const [ox, oy] of [[-19, -19], [19, -19], [-19, 19], [19, 19]]) rivet(g, b, cx + ox, cy + oy, 5);
+      rivet(g, b, cx, cy, 6, '#7a5a2c');
     }
   }
 
-  // 9. Vault floor (ornate dark slate + inlaid brass/gold filigree border)
-  const vf = mkCanvas(S), vb = mkCanvas(S);
+  // 9. VAULT / TREASURY — gold-trimmed glossy dark obsidian panels, gleaming inlaid coin pockets
+  const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
-    g.fillStyle = '#252136'; g.fillRect(0, 0, S, S);
-    b.fillStyle = '#909090'; b.fillRect(0, 0, S, S);
-    g.fillStyle = '#332d4a'; g.fillRect(14, 14, S - 28, S - 28);
-    g.strokeStyle = '#e6b844'; g.lineWidth = 7; g.strokeRect(14, 14, S - 28, S - 28);
-    g.strokeStyle = '#b48224'; g.lineWidth = 3; g.strokeRect(28, 28, S - 56, S - 56);
-    // corner brass diamonds
-    for (const [cx, cy] of [[28, 28], [S - 28, 28], [28, S - 28], [S - 28, S - 28]]) {
-      g.fillStyle = '#ffd966'; g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
-      b.fillStyle = '#ffffff'; b.beginPath(); b.arc(cx, cy, 8, 0, Math.PI * 2); b.fill();
+    g.fillStyle = '#0a0a0e'; g.fillRect(0, 0, S, S);
+    b.fillStyle = '#303030'; b.fillRect(0, 0, S, S);
+    const goldBar = (x, y, w, h) => {
+      const horiz = w > h;
+      const grd = horiz ? g.createLinearGradient(0, y, 0, y + h) : g.createLinearGradient(x, 0, x + w, 0);
+      grd.addColorStop(0, '#8a6420'); grd.addColorStop(0.3, '#e8bc52'); grd.addColorStop(0.55, '#f6d878'); grd.addColorStop(0.8, '#b98a2c'); grd.addColorStop(1, '#6e4e16');
+      g.fillStyle = grd; g.fillRect(x, y, w, h);
+      b.fillStyle = '#ffffff'; b.fillRect(x, y, w, h);
+    };
+    const T = 34;
+    goldBar(0, 0, S, T); goldBar(0, S - T, S, T); goldBar(0, 0, T, S); goldBar(S - T, 0, T, S);
+    // obsidian panels (2x2) with gold seams
+    const inner0 = T + 6, mid = S / 2, gap = 9;
+    const panel = (x, y, w, h) => {
+      const grd = g.createLinearGradient(x, y, x + w, y + h);
+      grd.addColorStop(0, '#1c1d26'); grd.addColorStop(0.5, '#101117'); grd.addColorStop(1, '#1a1b23');
+      g.fillStyle = grd; g.fillRect(x, y, w, h);
+      // glossy diagonal sheen
+      g.fillStyle = 'rgba(170,180,215,0.06)'; g.beginPath(); g.moveTo(x, y + h * 0.7); g.lineTo(x + w * 0.7, y); g.lineTo(x + w, y); g.lineTo(x, y + h); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(200,205,230,0.10)'; g.lineWidth = 3; g.strokeRect(x + 3, y + 3, w - 6, h - 6);
+      b.fillStyle = '#c8c8c8'; b.fillRect(x, y, w, h);
+    };
+    const pw = mid - gap / 2 - inner0;
+    goldBar(inner0 - 4, mid - gap / 2 - 2, S - 2 * inner0 + 8, gap + 4);
+    goldBar(mid - gap / 2 - 2, inner0 - 4, gap + 4, S - 2 * inner0 + 8);
+    panel(inner0, inner0, pw, pw); panel(mid + gap / 2, inner0, pw, pw);
+    panel(inner0, mid + gap / 2, pw, pw); panel(mid + gap / 2, mid + gap / 2, pw, pw);
+    // inlaid coin pockets
+    const coin = (cx, cy, r) => {
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.ellipse(cx + 2, cy + 3, r, r * 0.8, 0, 0, 7); g.fill();
+      const grd = g.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+      grd.addColorStop(0, '#ffe9a0'); grd.addColorStop(0.55, '#e0b040'); grd.addColorStop(1, '#8a6018');
+      g.fillStyle = grd; g.beginPath(); g.ellipse(cx, cy, r, r * 0.82, 0, 0, 7); g.fill();
+      g.strokeStyle = '#7a5414'; g.lineWidth = 1.8; g.beginPath(); g.ellipse(cx, cy, r * 0.66, r * 0.52, 0, 0, 7); g.stroke();
+      b.fillStyle = '#ffffff'; b.beginPath(); b.ellipse(cx, cy, r, r * 0.82, 0, 0, 7); b.fill();
+    };
+    const pocket = (cx, cy) => {
+      g.fillStyle = '#07070a'; g.beginPath(); g.ellipse(cx, cy, 62, 46, 0, 0, 7); g.fill();
+      g.strokeStyle = '#a87c28'; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, cy, 62, 46, 0, 0, 7); g.stroke();
+      b.fillStyle = '#505050'; b.beginPath(); b.ellipse(cx, cy, 62, 46, 0, 0, 7); b.fill();
+      for (const [ox, oy, r] of [[-26, 8, 19], [4, 14, 20], [28, 4, 18], [-12, -10, 19], [16, -12, 18], [0, 0, 21]]) coin(cx + ox, cy + oy, r);
+    };
+    pocket(inner0 + pw * 0.5, inner0 + pw * 0.5);
+    pocket(mid + gap / 2 + pw * 0.5, mid + gap / 2 + pw * 0.5);
+    // small coin stacks in the other panels
+    for (const [cx, cy] of [[mid + gap / 2 + pw * 0.5, inner0 + pw * 0.5], [inner0 + pw * 0.5, mid + gap / 2 + pw * 0.5]]) {
+      coin(cx - 22, cy + 10, 20); coin(cx + 20, cy + 14, 20); coin(cx, cy - 16, 20); coin(cx + 2, cy + 2, 18);
     }
-    // subtle center compass inlay
-    g.strokeStyle = 'rgba(230,184,68,0.45)'; g.lineWidth = 3;
-    g.beginPath(); g.arc(S / 2, S / 2, 46, 0, Math.PI * 2); g.stroke();
-    makeNoise(g, S, 909, 0.08, true);
+    // corner studs on gold frame
+    for (const [cx, cy] of [[T / 2, T / 2], [S - T / 2, T / 2], [T / 2, S - T / 2], [S - T / 2, S - T / 2]]) rivet(g, b, cx, cy, 7, '#caa04a');
   }
 
   return {
@@ -324,6 +438,21 @@ function buildTextures() {
   };
 }
 
+// Box-projected UVs (top/bottom from XZ, sides from horizontal axis + Y) so procedural textures map onto tiles & walls.
+function addBoxUVs(g) {
+  const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    if (ny >= nx && ny >= nz) { uv[i * 2] = x + 0.5; uv[i * 2 + 1] = z + 0.5; }
+    else if (nx >= nz) { uv[i * 2] = z + 0.5; uv[i * 2 + 1] = y + 0.5; }
+    else { uv[i * 2] = x + 0.5; uv[i * 2 + 1] = y + 0.5; }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 export class Renderer3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -334,7 +463,7 @@ export class Renderer3D {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.18;
+    r.toneMappingExposure = 1.25;
 
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0c0810);
@@ -359,23 +488,24 @@ export class Renderer3D {
     this.look = new THREE.Vector3();
 
     // Rich dark gothic dungeon lighting
-    scene.add(new THREE.HemisphereLight(0x8874b8, 0x261620, 0.9));
+    scene.add(new THREE.HemisphereLight(0xb8b4ae, 0x2a2420, 1.0));
     const key = new THREE.DirectionalLight(0xffe0b5, 1.85);
     key.position.set(11, 24, 13);
+    key.intensity = 2.1;
     key.castShadow = true;
     key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     key.shadow.camera.near = 2; key.shadow.camera.far = 75;
     key.shadow.camera.left = -26; key.shadow.camera.right = 26; key.shadow.camera.top = 26; key.shadow.camera.bottom = -26;
     key.shadow.bias = -0.0006;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6a96ff, 1.05);
+    const rim = new THREE.DirectionalLight(0x9fb0d8, 0.55);
     rim.position.set(-14, 9, -12);
     scene.add(rim);
 
     // Pooled warm flickering dungeon torch/hearth point lights (fast on mobile)
     this.pointLights = [];
-    for (let k = 0; k < 6; k++) {
-      const pl = new THREE.PointLight(0xff8c36, 0, 9.5, 1.8);
+    for (let k = 0; k < 10; k++) {
+      const pl = new THREE.PointLight(0xff9a3c, 0, 8.5, 1.7);
       pl.position.set(0, 1.6, 0);
       scene.add(pl);
       this.pointLights.push({ light: pl, base: 0, ph: k * 1.7 });
@@ -548,7 +678,7 @@ export class Renderer3D {
       c.geometry?.dispose?.();
     }
 
-    const geo = createChamferedBoxGeometry(1, 0.06);
+    const geo = addBoxUVs(createChamferedBoxGeometry(1, 0.06));
     const dummy = new THREE.Object3D();
     const buckets = { rock: [], goldrock: [], dug: [], own: [], den: [], hatchery: [], train: [], vault: [] };
     const brickFaces = []; // { x, z, dx, dz, tileIdx }
@@ -592,17 +722,17 @@ export class Renderer3D {
 
     // --- VOLCANIC ROCK WALLS (in wallGroup so they smoothly lower!)
     const rockMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: 0xb8b6c0,
       map: this.tex.rock.map,
       bumpMap: this.tex.rock.bump,
       bumpScale: 0.08,
       emissive: 0xff5a18,
       emissiveMap: this.tex.rock.emissive,
-      emissiveIntensity: 0.75,
+      emissiveIntensity: 0.45,
       roughness: 0.88,
       metalness: 0.06,
     });
-    const rockPal = [0x9c868a, 0x8d7882, 0xa48c88, 0x84727c];
+    const rockPal = [0xffffff, 0xe4e2ea, 0xd2d0da, 0xeeecf2];
     const rock = mk(this.wallGroup, buckets.rock, rockMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
       const hgt = sim.tiles[i] === BEDROCK ? 2.15 : 1.78 + hash(i) * 0.22;
@@ -612,23 +742,26 @@ export class Renderer3D {
     });
     if (rock) buckets.rock.forEach((i, k) => rock.setColorAt(k, new THREE.Color(sim.tiles[i] === BEDROCK ? 0x4a4052 : rockPal[Math.floor(hash(i * 3.1) * rockPal.length)])));
 
-    // Craggy top chunks on rock
     const cragList = buckets.rock.filter((i) => sim.tiles[i] !== BEDROCK);
+    // Faceted jagged rock clusters layered on rock tops (dodecahedra, instanced)
     if (cragList.length) {
-      const cm = new THREE.InstancedMesh(geo, rockMat, cragList.length * 2);
+      const dodeca = new THREE.DodecahedronGeometry(0.5, 0);
+      const cm = new THREE.InstancedMesh(dodeca, rockMat, cragList.length * 3);
       cm.castShadow = true; cm.receiveShadow = true;
       cm.userData.tileOf = [];
       cragList.forEach((i, k) => {
         const x = i % N, z = Math.floor(i / N);
-        for (let c = 0; c < 2; c++) {
-          const ox = (hash(i * 5 + c) - 0.5) * 0.72, oz = (hash(i * 7 + c * 3) - 0.5) * 0.72;
-          dummy.position.set(wx(x + 0.5) + ox, 1.88 + hash(i + c) * 0.16, wz(z + 0.5) + oz);
-          dummy.rotation.set(0, hash(i * 2 + c) * 1.2, 0);
-          dummy.scale.set(0.58 + hash(i + c * 9) * 0.2, 0.36 + hash(i * 4 + c) * 0.18, 0.58);
+        const top = 1.78 + hash(i) * 0.22;
+        for (let c = 0; c < 3; c++) {
+          const ox = (hash(i * 5 + c * 1.7) - 0.5) * 0.8, oz = (hash(i * 7 + c * 3.1) - 0.5) * 0.8;
+          const sc = c === 0 ? 0.95 : 0.62 + hash(i + c * 9) * 0.25;
+          dummy.position.set(wx(x + 0.5) + ox, top - 0.12 + (c === 0 ? 0.08 : 0.02) + hash(i + c) * 0.08, wz(z + 0.5) + oz);
+          dummy.rotation.set(hash(i * 3 + c) * 1.5, hash(i * 2 + c) * 3.1, hash(i * 11 + c) * 1.2);
+          dummy.scale.set(sc, sc * (0.55 + hash(i * 4 + c) * 0.2), sc * 0.95);
           dummy.updateMatrix();
-          cm.setMatrixAt(k * 2 + c, dummy.matrix);
-          cm.setColorAt(k * 2 + c, new THREE.Color(c ? 0xa08884 : 0x8a7478));
-          cm.userData.tileOf[k * 2 + c] = i;
+          cm.setMatrixAt(k * 3 + c, dummy.matrix);
+          cm.setColorAt(k * 3 + c, new THREE.Color(c === 0 ? 0xf2f0f6 : c === 1 ? 0xd8d6e0 : 0xe6e4ec));
+          cm.userData.tileOf[k * 3 + c] = i;
         }
       });
       dummy.rotation.set(0, 0, 0);
@@ -638,7 +771,7 @@ export class Renderer3D {
     // Carved gothic brick masonry facings on rock walls bordering claimed dungeon rooms
     if (brickFaces.length) {
       const brickMat = new THREE.MeshStandardMaterial({
-        color: 0xd0c6e0,
+        color: 0xd6d4dc,
         map: this.tex.brick.map,
         bumpMap: this.tex.brick.bump,
         bumpScale: 0.08,
@@ -659,11 +792,29 @@ export class Renderer3D {
         bm.setMatrixAt(k, dummy.matrix);
       });
       this.wallGroup.add(bm);
+      // Chiseled stone top cornice cap + stepped base plinth along claimed-floor borders
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x4a4d57, map: this.tex.brick.map, bumpMap: this.tex.brick.bump, bumpScale: 0.04, roughness: 0.78, metalness: 0.06 });
+      const trimBox = addBoxUVs(new THREE.BoxGeometry(1, 1, 1));
+      const addTrim = (count, fn) => {
+        const m = new THREE.InstancedMesh(trimBox, trimMat, count);
+        m.castShadow = true; m.receiveShadow = true;
+        m.userData.tileOf = [];
+        let k = 0;
+        brickFaces.forEach((f) => { fn(f, (px, py, pz, sx, sy, sz) => { dummy.position.set(px, py, pz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); m.userData.tileOf[k] = f.i; k++; }); });
+        this.wallGroup.add(m);
+      };
+      const facePos = (f, out) => [wx(f.x + 0.5) + f.dx * (TILE * 0.5 + out), wz(f.z + 0.5) + f.dz * (TILE * 0.5 + out)];
+      const dims = (f, depth, len) => f.dx !== 0 ? [depth, len] : [len, depth];
+      addTrim(brickFaces.length, (f, put) => { const [px, pz] = facePos(f, 0.07); const [sx, sz] = dims(f, 0.2, TILE + 0.02); put(px, 1.80, pz, sx, 0.17, sz); });
+      addTrim(brickFaces.length * 2, (f, put) => {
+        const [ax, az] = facePos(f, 0.06); const [sx1, sz1] = dims(f, 0.18, TILE + 0.02); put(ax, 0.17, az, sx1, 0.34, sz1);
+        const [bx, bz] = facePos(f, 0.13); const [sx2, sz2] = dims(f, 0.32, TILE + 0.02); put(bx, 0.06, bz, sx2, 0.12, sz2);
+      });
     }
 
     // --- GOLD VEIN ROCK WALLS (bright unmistakable metallic gold veins & large gleaming ore chunks on top & sides!)
     const goldRockMat = new THREE.MeshStandardMaterial({
-      color: 0xd8c6a8,
+      color: 0xb0aeb8,
       map: this.tex.goldrock.map,
       bumpMap: this.tex.goldrock.bump,
       bumpScale: 0.09,
@@ -680,46 +831,51 @@ export class Renderer3D {
       d.scale.set(TILE - 0.03, 1.84, TILE - 0.03);
     });
     if (buckets.goldrock.length) {
-      const gm = new THREE.MeshStandardMaterial({
-        color: 0xffd24a,
-        metalness: 0.92,
-        roughness: 0.2,
-        emissive: 0x8a5600,
-        emissiveIntensity: 0.65,
-      });
-      // 7 prominent gleaming gold ore chunks per gold tile (4 sides + 3 chunky top crown nuggets!)
-      const nug = new THREE.InstancedMesh(geo, gm, buckets.goldrock.length * 7);
+      // Faceted gleaming metallic gold ore clusters nestled into basalt crevices on top AND sides
+      const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.22, emissive: 0x6a4200, emissiveIntensity: 1.0 });
+      const goldCols = [0xffcc33, 0xffb828, 0xffd860, 0xffc228];
+      const PER = 17; // 3 top clusters x 3 nuggets + 4 sides x 2 nuggets
+      const nug = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), gm, buckets.goldrock.length * PER);
       nug.castShadow = true;
       nug.userData.tileOf = [];
       buckets.goldrock.forEach((i, k) => {
         const x = i % N, z = Math.floor(i / N);
         const cx = wx(x + 0.5), cz = wz(z + 0.5);
-        for (let c = 0; c < 7; c++) {
-          let px = cx, pz = cz, py = 1.0, sx = 0.36, sy = 0.30, sz = 0.34;
-          if (c < 4) {
-            const a = c * Math.PI / 2;
-            px += Math.sin(a) * (TILE * 0.48);
-            pz += Math.cos(a) * (TILE * 0.48);
-            py = 0.85 + hash(i * 3 + c) * 0.55;
-            sx = 0.40; sy = 0.32; sz = 0.34;
-          } else {
-            // Bold top-surface gold ore chunks so gold pops instantly in both isometric AND top-down!
-            const ang = (c - 4) * 2.1 + hash(i) * 3;
-            const rad = c === 4 ? 0.06 : 0.38;
-            px += Math.cos(ang) * rad;
-            pz += Math.sin(ang) * rad;
-            py = 1.92 + (c === 4 ? 0.10 : 0.02);
-            sx = c === 4 ? 0.56 : 0.38;
-            sy = c === 4 ? 0.34 : 0.26;
-            sz = c === 4 ? 0.48 : 0.36;
-          }
+        let n = 0;
+        const put = (px, py, pz, sc, syk = 1) => {
           dummy.position.set(px, py, pz);
-          dummy.rotation.set(hash(i + c) * 0.5, hash(i * 3 + c) * 2.2, 0.18);
-          dummy.scale.set(sx, sy, sz);
+          dummy.rotation.set(hash(i * 1.3 + n) * 3.1, hash(i * 2.7 + n) * 3.1, hash(i * 3.9 + n) * 3.1);
+          dummy.scale.set(sc, sc * syk, sc * (0.85 + hash(i + n) * 0.3));
           dummy.updateMatrix();
-          nug.setMatrixAt(k * 7 + c, dummy.matrix);
-          nug.userData.tileOf[k * 7 + c] = i;
+          nug.setMatrixAt(k * PER + n, dummy.matrix);
+          nug.setColorAt(k * PER + n, new THREE.Color(goldCols[Math.floor(hash(i * 5 + n) * goldCols.length)]));
+          nug.userData.tileOf[k * PER + n] = i;
+          n++;
+        };
+        // top clusters
+        for (let c = 0; c < 3; c++) {
+          const ang = c * 2.1 + hash(i) * 3;
+          const rad = c === 0 ? 0.05 : 0.42;
+          const gx = cx + Math.cos(ang) * rad, gz = cz + Math.sin(ang) * rad;
+          const base = c === 0 ? 0.46 : 0.34;
+          put(gx, 1.90, gz, base, 0.8);
+          for (let q = 0; q < 2; q++) {
+            const a2 = hash(i * 7 + c * 3 + q) * 6.28;
+            put(gx + Math.cos(a2) * base * 0.75, 1.86, gz + Math.sin(a2) * base * 0.75, base * 0.62, 0.75);
+          }
         }
+        // side clusters on all 4 faces
+        for (let c = 0; c < 4; c++) {
+          const a = c * Math.PI / 2;
+          const nx = Math.sin(a), nz = Math.cos(a);
+          const off = (hash(i * 3 + c) - 0.5) * 0.5;
+          const py = 0.7 + hash(i * 3.3 + c) * 0.6;
+          const fx = cx + nx * (TILE * 0.49) + nz * off, fz = cz + nz * (TILE * 0.49) - nx * off;
+          put(fx, py, fz, 0.40, 0.9);
+          if (c % 2 === 0) put(fx + nz * 0.26, py - 0.28, fz - nx * 0.26, 0.26, 0.9);
+          else put(fx - nz * 0.24, py + 0.3, fz + nx * 0.24, 0.24, 0.9);
+        }
+        while (n < PER) put(cx, -5, cz, 0.001); // hide unused slots
       });
       dummy.rotation.set(0, 0, 0);
       this.wallGroup.add(nug);
@@ -727,18 +883,18 @@ export class Renderer3D {
 
     // --- DUG EARTH FLOOR
     const dugMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: this.tex.dug.map, bumpMap: this.tex.dug.bump, bumpScale: 0.05, roughness: 0.94, metalness: 0.02,
+      color: 0xffffff, map: this.tex.dug.map, bumpMap: this.tex.dug.bump, bumpScale: 0.06, roughness: 0.95, metalness: 0.0,
     });
     const dug = mk(this.terrainGroup, buckets.dug, dugMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
       d.position.set(wx(x + 0.5), -0.06, wz(z + 0.5)); d.rotation.set(0, 0, 0);
       d.scale.set(TILE - 0.03, 0.14, TILE - 0.03);
     }, false);
-    if (dug) buckets.dug.forEach((i, k) => dug.setColorAt(k, new THREE.Color([0xe8d8c8, 0xdcc8b4, 0xf0e0d0][Math.floor(hash(i * 2.3) * 3)])));
+    if (dug) buckets.dug.forEach((i, k) => dug.setColorAt(k, new THREE.Color([0xffffff, 0xece6de, 0xf6f0e8][Math.floor(hash(i * 2.3) * 3)])));
 
     // --- CLAIMED DUNGEON FLAGSTONES
     const ownMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, bumpScale: 0.055, roughness: 0.80, metalness: 0.08,
+      color: 0xffffff, map: this.tex.claimed.map, bumpMap: this.tex.claimed.bump, bumpScale: 0.07, roughness: 0.72, metalness: 0.06,
     });
     const own = mk(this.terrainGroup, buckets.own, ownMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
@@ -746,7 +902,7 @@ export class Renderer3D {
       d.position.set(wx(x + 0.5), -0.04 + yOff, wz(z + 0.5)); d.rotation.set(0, 0, 0);
       d.scale.set(TILE - 0.05, 0.16, TILE - 0.05);
     }, false);
-    if (own) buckets.own.forEach((i, k) => own.setColorAt(k, new THREE.Color([0xe4ddf4, 0xd8d0ea, 0xeee6fc, 0xd0c6e4][Math.floor(hash(i * 1.9) * 4)])));
+    if (own) buckets.own.forEach((i, k) => own.setColorAt(k, new THREE.Color([0xffffff, 0xf0ece6, 0xe6e6ea, 0xf6f0e4][Math.floor(hash(i * 1.9) * 4)])));
 
     // --- THEMED ROOM FLOORS (Den, Hatchery, Training, Vault)
     const addRoomFloor = (list, texPair, rough, metal) => {
@@ -763,7 +919,7 @@ export class Renderer3D {
     addRoomFloor(buckets.den, this.tex.den, 0.86, 0.04);
     addRoomFloor(buckets.hatchery, this.tex.hatchery, 0.92, 0.02);
     addRoomFloor(buckets.train, this.tex.train, 0.78, 0.12);
-    addRoomFloor(buckets.vault, this.tex.vault, 0.65, 0.28);
+    addRoomFloor(buckets.vault, this.tex.vault, 0.32, 0.45);
 
     // Base dark slab under everything
     const base = new THREE.Mesh(
@@ -862,7 +1018,7 @@ export class Renderer3D {
           const tx = wx(x + 0.5 + dx * 0.44), tz = wz(z + 0.5 + dz * 0.44);
           torch.position.set(tx, 1.12, tz);
           this.wallPropGroup.add(torch);
-          if (lightAnchors.length < this.pointLights.length && torchCount % 4 === 0) {
+          if (lightAnchors.length < this.pointLights.length && torchCount % 2 === 0) {
             lightAnchors.push({ x: tx - dx * 0.4, y: 1.5, z: tz - dz * 0.4, col: 0xff9238, inten: 2.6 });
           }
           torchCount++;
