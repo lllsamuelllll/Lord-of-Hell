@@ -12,7 +12,7 @@ import { buildEnvironment } from './environment.js?v=19';
 import { createModel as createScout } from './models/scout.js?v=19';
 import { createModel as createKnight } from './models/knight.js?v=19';
 import { createModel as createMarshal } from './models/marshal.js?v=19';
-import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=24';
+import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=25';
 import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom } from './models/rooms.js?v=19';
 
 const canvas = document.getElementById('viewport');

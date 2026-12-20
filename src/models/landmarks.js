@@ -798,3 +798,330 @@ export function createCreaturePortal() {
         mp[i * 3 + 1] = 0.35 + ((t * 0.30 + i * 0.19) % 1) * 2.3;
         mp[i * 3 + 2] = 0.16 + Math.sin(a) * 0.16;
       }
+      motes.geometry.attributes.position.needsUpdate = true;
+      for (const u of ups) u(t);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. HERO GATE (?v=24 design, restored in ?v=25 after the file was truncated) —
+// winged ivory-and-gold arch, gold diamond inlays, gold keystone, spread ivory
+// wings with gold tips, two ivory/gold braziers, ONE radiant gold-blue light plane.
+// ---------------------------------------------------------------------------
+export function createHeroPortal() {
+  const group = new THREE.Group();
+  const ups = [];
+  const px = 1.02;
+  const cy = 2.08;
+  const R = 1.02;
+
+  // 1) Stepped ivory marble base
+  add(group, bevelBox(3.45, 0.16, 1.55, M.marbleDark, 0.03), 0, 0.08, 0.06);
+  add(group, bevelBox(3.15, 0.10, 1.32, M.marble, 0.025), 0, 0.21, 0.04);
+  add(group, bevelBox(3.20, 0.035, 1.36, M.heroGold, 0.008), 0, 0.265, 0.04);
+
+  // 2) Ivory pillars with gold capitals, bases and gold diamond inlays
+  for (const s of [-1, 1]) {
+    const x = s * px;
+    add(group, bevelBox(0.80, 0.22, 0.86, M.marbleLit, 0.03), x, 0.37, 0);
+    add(group, bevelBox(0.84, 0.05, 0.90, M.heroGold, 0.012), x, 0.49, 0);
+    const rows = 4, rh = 0.37;
+    for (let r = 0; r < rows; r++) {
+      const y = 0.515 + r * rh + rh / 2;
+      add(group, bevelBox(0.66, rh - 0.02, 0.70, r % 2 === 0 ? M.ivory : M.ivoryLit, 0.025), x, y, 0);
+    }
+    for (const fz of [0.355, -0.355]) {
+      add(group, bevelBox(0.07, 1.30, 0.015, M.heroGold, 0.004), x, 1.25, fz);
+      add(group, bevelBox(0.22, 0.22, 0.02, M.heroGoldLit, 0.006), x, 1.25, fz + Math.sign(fz) * 0.006, 0, 0, Math.PI / 4);
+    }
+    // capital
+    add(group, bevelBox(0.78, 0.06, 0.80, M.heroGold, 0.012), x, cy - 0.10, 0);
+    add(group, bevelBox(0.90, 0.18, 0.88, M.marbleLit, 0.025), x, cy + 0.02, 0);
+    add(group, bevelBox(0.94, 0.05, 0.92, M.heroGoldLit, 0.012), x, cy + 0.13, 0);
+  }
+
+  // 3) Ivory arch voussoirs with gold trim
+  const NV = 11;
+  for (let i = 0; i < NV; i++) {
+    const a = Math.PI - (i + 0.5) * Math.PI / NV;
+    const isKey = i === Math.floor(NV / 2);
+    const w = (Math.PI * R / NV) * 1.04;
+    const blk = bevelBox(w, isKey ? 0.50 : 0.44, 0.72, isKey ? M.ivoryLit : (i % 2 ? M.ivory : M.ivoryLit), 0.022);
+    blk.position.set(Math.cos(a) * R, cy + Math.sin(a) * R, 0);
+    blk.rotation.z = a - Math.PI / 2;
+    group.add(blk);
+    if (!isKey && i % 2 === 1) {
+      const trim = bevelBox(w * 0.9, 0.05, 0.76, M.heroGold, 0.01);
+      trim.position.set(Math.cos(a) * (R + 0.22), cy + Math.sin(a) * (R + 0.22), 0);
+      trim.rotation.z = a - Math.PI / 2;
+      group.add(trim);
+    }
+  }
+  // gold keystone frame with diamond
+  const ky = cy + R;
+  add(group, bevelBox(0.66, 0.62, 0.80, M.heroGold, 0.025), 0, ky + 0.10, 0);
+  add(group, bevelBox(0.50, 0.46, 0.84, M.ivoryLit, 0.02), 0, ky + 0.10, 0);
+  for (const fz of [0.425, -0.425]) add(group, bevelBox(0.20, 0.20, 0.02, M.heroGoldLit, 0.006), 0, ky + 0.10, fz, 0, 0, Math.PI / 4);
+
+  // 4) Spread ivory wings rising from behind the arch crown, gold-tipped feathers
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Group();
+    wing.position.set(s * 0.30, ky + 0.30, -0.22);
+    group.add(wing);
+    const feathers = 6;
+    for (let f = 0; f < feathers; f++) {
+      const k = f / (feathers - 1);
+      const len = 1.55 - k * 0.55;
+      const ang = 0.18 + k * 0.95; // from near-horizontal up to steep
+      const fw = 0.30 - k * 0.06;
+      const fe = bevelBox(len, fw, 0.10, f % 2 ? M.ivory : M.ivoryLit, 0.03);
+      const cxr = Math.cos(ang) * len / 2, cyr = Math.sin(ang) * len / 2;
+      fe.position.set(s * (cxr + k * 0.10), cyr - k * 0.12, -f * 0.012);
+      fe.rotation.z = s * ang;
+      fe.castShadow = true;
+      wing.add(fe);
+      const tip = bevelBox(0.26, fw * 0.92, 0.11, M.heroGoldLit, 0.025);
+      tip.position.set(s * (Math.cos(ang) * (len - 0.10) + k * 0.10), Math.sin(ang) * (len - 0.10) - k * 0.12, -f * 0.012);
+      tip.rotation.z = s * ang;
+      wing.add(tip);
+    }
+    // lower covert row
+    for (let f = 0; f < 4; f++) {
+      const k = f / 3;
+      const len = 0.85 - k * 0.2;
+      const ang = 0.05 + k * 0.7;
+      const fe = bevelBox(len, 0.24, 0.09, M.marbleLit, 0.03);
+      fe.position.set(s * (Math.cos(ang) * len / 2 + 0.05), Math.sin(ang) * len / 2 - 0.16, 0.08);
+      fe.rotation.z = s * ang;
+      wing.add(fe);
+    }
+    add(wing, bevelBox(0.34, 0.30, 0.22, M.heroGold, 0.04), s * 0.05, 0.0, 0.0, 0, 0, s * 0.5);
+  }
+
+  // 5) EXACTLY ONE radiant gold-blue light plane inside the arch
+  const openHalfW = px - 0.31;
+  const archR = R - 0.24;
+  const vortexTex = getHeroPortalTex().clone();
+  vortexTex.needsUpdate = true;
+  const vortexMat = new THREE.MeshBasicMaterial({ map: vortexTex, transparent: true, opacity: 0.97, side: THREE.DoubleSide, depthWrite: false });
+  const vortexMesh = new THREE.Mesh(makeArchDoorGeo(openHalfW, cy - 0.24, archR, 28), vortexMat);
+  vortexMesh.position.set(0, 0.25, 0);
+  group.add(vortexMesh);
+  add(group, bevelBox(openHalfW * 2 + 0.06, cy - 0.2, 0.06, M.ivoryDark, 0.01), 0, (cy + 0.2) / 2, -0.12);
+
+  // 6) Two flanking ivory/gold braziers
+  for (const s of [-1, 1]) {
+    const br = makeStandBrazier('hero', 0.82);
+    br.group.position.set(s * 1.50, 0.04, 0.36);
+    group.add(br.group);
+    ups.push(br.update);
+  }
+
+  const halo = glowSprite(0xffe2a0, 3.2, 0.42);
+  halo.position.set(0, 1.5, 0.25);
+  group.add(halo);
+  const light = new THREE.PointLight(0xffe0a0, 7, 6.5, 1.7);
+  light.position.set(0, 1.4, 0.8); light.castShadow = false;
+  group.add(light);
+
+  const NM = 14;
+  const mp = new Float32Array(NM * 3);
+  const mgeo = new THREE.BufferGeometry();
+  mgeo.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+  const motes = new THREE.Points(mgeo, new THREE.PointsMaterial({ map: halo.material.map, color: 0xfff1c0, size: 0.14, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  group.add(motes);
+
+  return {
+    group, lights: [light],
+    update(t) {
+      halo.material.opacity = 0.40 + Math.sin(t * 1.7) * 0.06;
+      light.intensity = 7 + Math.sin(t * 1.7) * 0.8;
+      for (const u of ups) u(t);
+      for (let i = 0; i < NM; i++) {
+        const k = (t * (0.18 + (i % 4) * 0.05) + i * 0.137) % 1;
+        mp[i * 3] = (((i * 0.37) % 1) - 0.5) * openHalfW * 1.8 + Math.sin(t * 1.3 + i) * 0.05;
+        mp[i * 3 + 1] = 0.3 + k * 3.0;
+        mp[i * 3 + 2] = 0.1 + ((i * 0.53) % 1) * 0.2;
+      }
+      mgeo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+// 4. TERRAIN
+// ---------------------------------------------------------------------------
+// Dark stone-brick dungeon wall segment (length along X, front faces +Z).
+export function createStoneBrickWall(len = 1.6, rows = 4) {
+  const g = new THREE.Group();
+  add(g, bevelBox(len + 0.04, rows * 0.5 + 0.1, 0.86, M.mortar, 0.01), 0, (rows * 0.5) / 2, 0); // mortar backing (depth)
+  const rh = 0.5;
+  const pal = [M.slate, M.slateLit, M.slateDark, M.slate];
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh + rh / 2;
+    const stag = (r % 2) * 0.5;
+    const n = Math.round(len / 0.8);
+    for (let i = -1; i <= n; i++) {
+      const x0 = -len / 2 + (i + stag) * 0.8;
+      const xa = Math.max(x0, -len / 2), xb = Math.min(x0 + 0.8, len / 2);
+      if (xb - xa < 0.12) continue;
+      const m = pal[Math.floor(hash(r * 7.1 + i * 3.3 + len) * pal.length)];
+      add(g, bevelBox(xb - xa - 0.05, rh - 0.06, 0.84, m, 0.03), (xa + xb) / 2, y, 0.03);
+    }
+  }
+  // metallic trim cap
+  add(g, bevelBox(len + 0.1, 0.12, 0.96, M.ironLit, 0.025), 0, rows * rh + 0.06, 0);
+  add(g, bevelBox(len + 0.12, 0.035, 0.99, M.brass, 0.008), 0, rows * rh + 0.125, 0);
+  return g;
+}
+
+// Undug volcanic rock: chunky craggy blocks with lava cracks glowing between slabs.
+export function createLavaRock(s = 1.5) {
+  const g = new THREE.Group();
+  add(g, bevelBox(s, 0.5, s, M.rockDark, 0.02), 0, 0.25, 0);
+  // lava seams on the base top, peeking between slabs
+  add(g, bevelBox(s * 0.96, 0.03, 0.10, M.magma, 0.005), 0.0, 0.505, 0.02, 0, 0.25, 0);
+  add(g, bevelBox(0.09, 0.03, s * 0.9, M.magmaHot, 0.005), -0.05, 0.506, 0, 0, -0.2, 0);
+  const blocks = [
+    [-0.36, 0.80, -0.34, 0.70, 0.62, 0.66, 0.10, M.rock],
+    [ 0.36, 0.86, -0.30, 0.66, 0.74, 0.70, -0.18, M.rockLit],
+    [-0.32, 0.76,  0.36, 0.72, 0.54, 0.62, 0.22, M.rockLit],
+    [ 0.34, 0.72,  0.36, 0.62, 0.46, 0.60, -0.08, M.rock],
+    [ 0.00, 1.18, -0.02, 0.62, 0.52, 0.60, 0.40, M.rock],
+  ];
+  for (const [x, y, z, w, h, d, ry, m] of blocks) {
+    add(g, bevelBox(w * s / 1.5, h, d * s / 1.5, m, 0.05), x * s / 1.5, y, z * s / 1.5, 0, ry, 0);
+  }
+  // lava cracks on the front faces
+  add(g, bevelBox(0.05, 0.30, 0.02, M.magma, 0.004), -0.30 * s / 1.5, 0.78, 0.36 * s / 1.5 + 0.31, 0, 0, 0.3);
+  add(g, bevelBox(0.05, 0.34, 0.02, M.magmaHot, 0.004), 0.36 * s / 1.5, 0.86, -0.30 * s / 1.5 + 0.35, 0, 0, -0.25);
+  const glow = glowSprite(0xff6a20, 1.5, 0.32);
+  glow.position.set(0, 0.62, 0.1);
+  g.add(glow);
+  g.userData.update = (t) => { glow.material.opacity = 0.28 + Math.sin(t * 2.1) * 0.07; };
+  return g;
+}
+
+// Gold-vein rock: dark volcanic rock studded with gleaming beveled gold ore chunks.
+export function createGoldVeinRock(s = 1.5) {
+  const g = new THREE.Group();
+  add(g, bevelBox(s, 0.46, s, M.rockDark, 0.02), 0, 0.23, 0);
+  const k = s / 1.5;
+  const blocks = [
+    [-0.34, 0.76, -0.32, 0.72, 0.62, 0.68, 0.12, M.rock],
+    [ 0.36, 0.82, -0.30, 0.66, 0.74, 0.66, -0.2, M.rockLit],
+    [-0.30, 0.72,  0.36, 0.70, 0.52, 0.62, 0.25, M.rockLit],
+    [ 0.36, 0.70,  0.36, 0.60, 0.48, 0.58, -0.1, M.rock],
+    [ 0.00, 1.12,  0.00, 0.64, 0.50, 0.62, 0.35, M.rock],
+  ];
+  for (const [x, y, z, w, h, d, ry, m] of blocks) add(g, bevelBox(w * k, h, d * k, m, 0.05), x * k, y, z * k, 0, ry, 0);
+  const nuggets = [
+    [-0.34 * k, 0.80, 0.02, 0.20, 0.18, 0.18, 0.5, 0.3],
+    [0.10 * k, 1.40, 0.10, 0.22, 0.16, 0.20, 0.3, 0.6],
+    [0.36 * k, 0.88, 0.04, 0.18, 0.20, 0.18, 0.7, 0.2],
+    [-0.05 * k, 0.70, 0.66 * k, 0.22, 0.18, 0.16, 0.2, 0.4],
+    [0.40 * k, 0.62, 0.64 * k, 0.16, 0.16, 0.16, 0.6, 0.5],
+    [-0.62 * k, 0.62, 0.30 * k, 0.14, 0.16, 0.18, 0.4, 0.1],
+    [0.05 * k, 1.05, 0.32 * k, 0.16, 0.14, 0.14, 0.8, 0.3],
+  ];
+  nuggets.forEach(([x, y, z, w, h, d, ry, rx], i) => {
+    add(g, bevelBox(w, h, d, i % 2 ? M.goldLit : M.gold, 0.035), x, y, z, rx, ry, 0.3 * (i % 3 - 1));
+  });
+  return g;
+}
+
+// Floor tile: claimed (polished purple-slate, bevelled seams) or dug (rough earth + rubble).
+export function createFloorTile(kind = 'claimed', size = 1.5, seed = 1) {
+  const g = new THREE.Group();
+  if (kind === 'claimed') {
+    add(g, bevelBox(size + 0.04, 0.10, size + 0.04, M.mortar, 0.01), 0, -0.05, 0);
+    const pal = [M.claimed, M.claimedLit, M.claimedDark];
+    add(g, bevelBox(size - 0.06, 0.16, size - 0.06, pal[Math.floor(hash(seed) * 3)], 0.045), 0, 0.0, 0);
+    // subtle inset bevel seam lines
+    add(g, bevelBox(size - 0.34, 0.02, size - 0.34, hash(seed * 3) > 0.5 ? M.claimedLit : M.claimedDark, 0.006), 0, 0.078, 0);
+  } else {
+    add(g, bevelBox(size + 0.02, 0.12, size + 0.02, M.earthDark, 0.01), 0, -0.06, 0);
+    add(g, bevelBox(size - 0.04, 0.10, size - 0.04, hash(seed) > 0.5 ? M.earth : M.earthLit, 0.03), 0, 0.0, 0);
+    for (let i = 0; i < 5; i++) {
+      const h1 = hash(seed * 5 + i), h2 = hash(seed * 9 + i * 2.3), h3 = hash(seed * 3 + i * 4.1);
+      const sz = 0.12 + h3 * 0.14;
+      add(g, bevelBox(sz, sz * 0.6, sz * (0.8 + h2 * 0.4), i % 2 ? M.rockLit : M.earthLit, 0.02), (h1 - 0.5) * (size - 0.4), 0.05 + sz * 0.25, (h2 - 0.5) * (size - 0.4), h3, h1 * 3, h2 * 0.3);
+    }
+  }
+  return g;
+}
+
+// Flickering iron wall torch (mounted on a +Z facing wall).
+export function createWallTorch(scale = 1) {
+  const g = new THREE.Group();
+  add(g, bevelBox(0.20, 0.30, 0.06, M.iron, 0.015), 0, 0, -0.10);            // wall plate
+  add(g, bevelBox(0.05, 0.05, 0.05, M.brass, 0.008), 0, 0.10, -0.065);
+  add(g, bevelBox(0.07, 0.07, 0.30, M.ironLit, 0.012), 0, -0.02, 0.04, 0.35, 0, 0); // arm
+  add(g, bevelBox(0.07, 0.42, 0.07, M.wood, 0.012), 0, 0.10, 0.18, -0.15, 0, 0);  // haft
+  add(g, taperBox(0.16, 0.16, 0.26, 0.26, 0.16, M.iron), 0, 0.36, 0.20);        // basket cup
+  add(g, bevelBox(0.28, 0.035, 0.28, M.ironLit, 0.008), 0, 0.45, 0.20);
+  [-1, 1].forEach((s) => add(g, bevelBox(0.025, 0.16, 0.025, M.iron, 0.005), s * 0.11, 0.40, 0.20, 0, 0, s * 0.25));
+  const flame = makeFlame(0.95 * scale);
+  flame.position.set(0, 0.44, 0.20);
+  g.add(flame);
+  g.scale.setScalar(scale);
+  g.userData.update = (t) => flame.userData.update(t);
+  g.userData.flamePos = new THREE.Vector3(0, 0.66 * scale, 0.20 * scale);
+  return g;
+}
+
+// Floor brazier: iron bowl on tripod legs, coals, layered flame, warm glow.
+export function createBrazier(scale = 1) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3 + Math.PI / 6;
+    add(g, bevelBox(0.08, 0.62, 0.08, M.iron, 0.012), Math.sin(a) * 0.24, 0.30, Math.cos(a) * 0.24, Math.cos(a) * 0.18, 0, -Math.sin(a) * 0.18);
+    add(g, bevelBox(0.14, 0.06, 0.14, M.ironLit, 0.012), Math.sin(a) * 0.30, 0.03, Math.cos(a) * 0.30);
+  }
+  add(g, bevelBox(0.46, 0.04, 0.06, M.ironLit, 0.008), 0, 0.34, 0);
+  add(g, bevelBox(0.06, 0.04, 0.46, M.ironLit, 0.008), 0, 0.34, 0);
+  add(g, taperBox(0.40, 0.40, 0.72, 0.72, 0.30, M.iron), 0, 0.74, 0);
+  add(g, bevelBox(0.78, 0.06, 0.78, M.brass, 0.014), 0, 0.90, 0);
+  add(g, bevelBox(0.60, 0.05, 0.60, M.coal, 0.01), 0, 0.90, 0);
+  for (let i = 0; i < 4; i++) add(g, bevelBox(0.035, 0.035, 0.035, M.brass, 0.006), Math.sin(i * 1.57 + 0.78) * 0.37, 0.76, Math.cos(i * 1.57 + 0.78) * 0.37, 0, Math.PI / 4, 0);
+  const flame = makeFlame(1.25 * scale);
+  flame.position.set(0, 0.92, 0);
+  g.add(flame);
+  const light = new THREE.PointLight(0xff8c3a, 7, 6, 1.7);
+  light.position.set(0, 1.25, 0); light.castShadow = false;
+  g.add(light);
+  g.scale.setScalar(scale);
+  return {
+    group: g, lights: [light],
+    update(t) { flame.userData.update(t); light.intensity = 7 + Math.sin(t * 10.5) * 1.0 + Math.sin(t * 18.1) * 0.6; },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Terrain showcase swatch: 3x3 tiles of dungeon terrain for close inspection.
+// ---------------------------------------------------------------------------
+export function createTerrainShowcase() {
+  const group = new THREE.Group();
+  const ups = [];
+  const T = 1.7;
+  const cell = (ix, iz) => [(ix - 1) * T, (iz - 1) * T];
+  // base slab
+  add(group, bevelBox(3 * T + 0.3, 0.22, 3 * T + 0.3, M.mortar, 0.03), 0, -0.2, 0);
+  const put = (obj, ix, iz, y = 0) => { const [x, z] = cell(ix, iz); obj.position.set(x, y, z); group.add(obj); if (obj.userData.update) ups.push(obj.userData.update); return obj; };
+  // back row: stone-brick wall | lava rock | gold-vein rock (each on a floor tile)
+  for (let ix = 0; ix < 3; ix++) put(createFloorTile('claimed', T - 0.08, ix + 1), ix, 0, -0.04);
+  { const w = createStoneBrickWall(T - 0.2, 4); w.position.y = 0.04; put(w, 0, 0, 0.04); }
+  put(createLavaRock(T - 0.2), 1, 0, 0.04);
+  put(createGoldVeinRock(T - 0.2), 2, 0, 0.04);
+  // middle row: claimed | dug | brazier
+  put(createFloorTile('claimed', T - 0.08, 7), 0, 1, 0);
+  put(createFloorTile('dug', T - 0.08, 8), 1, 1, 0);
+  put(createFloorTile('claimed', T - 0.08, 9), 2, 1, 0);
+  { const b = createBrazier(1.0); put(b.group, 2, 1, 0.08); ups.push(b.update); }
+  // front row: dug | wall torch on a low wall | dug with rubble
+  put(createFloorTile('dug', T - 0.08, 11), 0, 2, 0);
+  put(createFloorTile('claimed', T - 0.08, 12), 1, 2, 0);
+  put(createFloorTile('dug', T - 0.08, 13), 2, 2, 0);
+  { const w = createStoneBrickWall(T - 0.3, 3); put(w, 1, 2, 0.04); const t = createWallTorch(1.1); t.position.set(0, 0.95, 0.5); w.add(t); ups.push(t.userData.update); }
+  return { group, lights: [], update(t) { for (const u of ups) u(t); } };
+}

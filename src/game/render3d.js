@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=24).
+// Lord of Hell — playable 3D renderer (?v=25).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=24';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=24';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=24';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=24';
-import { createBuildScaffold } from '../models/rooms.js?v=24';
-import { glowSprite } from '../models/hero-common.js?v=24';
-import { createModel as createNib } from '../models/nib.js?v=24';
-import { createModel as createGoblin } from '../models/goblin.js?v=24';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=24';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=24';
-import { createModel as createWisp } from '../models/wisp.js?v=24';
-import { createModel as createWarlock } from '../models/warlock.js?v=24';
-import { createModel as createGnasher } from '../models/gnasher.js?v=24';
-import { createModel as createScout } from '../models/scout.js?v=24';
-import { createModel as createKnight } from '../models/knight.js?v=24';
-import { createModel as createMarshal } from '../models/marshal.js?v=24';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=24';
+import { buildEnvironment } from '../environment.js?v=25';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=25';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=25';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=25';
+import { createBuildScaffold } from '../models/rooms.js?v=25';
+import { glowSprite } from '../models/hero-common.js?v=25';
+import { createModel as createNib } from '../models/nib.js?v=25';
+import { createModel as createGoblin } from '../models/goblin.js?v=25';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=25';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=25';
+import { createModel as createWisp } from '../models/wisp.js?v=25';
+import { createModel as createWarlock } from '../models/warlock.js?v=25';
+import { createModel as createGnasher } from '../models/gnasher.js?v=25';
+import { createModel as createScout } from '../models/scout.js?v=25';
+import { createModel as createKnight } from '../models/knight.js?v=25';
+import { createModel as createMarshal } from '../models/marshal.js?v=25';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=25';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -99,7 +99,7 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR (?v=24) — ONE large beveled gothic charcoal-slate flagstone per tile
+  // 1. CLAIMED FLOOR (?v=25) — ONE large beveled gothic charcoal-slate flagstone per tile
   const [cf, cb] = pair();
   {
     const g = cf.getContext('2d'), b = cb.getContext('2d');
@@ -263,7 +263,7 @@ function buildTextures() {
     }
   }
 
-  // 6. DEN / LAIR (?v=24) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
+  // 6. DEN / LAIR (?v=25) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
   const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
@@ -275,7 +275,7 @@ function buildTextures() {
     b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 7. HATCHERY (?v=24) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
+  // 7. HATCHERY (?v=25) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
   const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
@@ -302,7 +302,7 @@ function buildTextures() {
     grain(g, b, 909, 6000, 0.18);
   }
 
-  // 8. TRAINING ROOM (?v=24) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
+  // 8. TRAINING ROOM (?v=25) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
   const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
@@ -322,7 +322,7 @@ function buildTextures() {
     grain(g, b, 616, 6500, 0.14);
   }
 
-  // 9. VAULT / TREASURY (?v=24) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
+  // 9. VAULT / TREASURY (?v=25) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
   const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
@@ -844,7 +844,7 @@ export class Renderer3D {
     addRoomFloor(buckets.vault, this.tex.vault, 0.32, 0.45);
 
 
-    // --- ?v=24 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
+    // --- ?v=25 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
     {
       const isSame = (x, z, type) => {
         if (x < 0 || z < 0 || x >= N || z >= N) return false;
@@ -1151,8 +1151,16 @@ export class Renderer3D {
     cuff.position.set(0, 0.065, -0.23);
     cuff.castShadow = true;
     blanket.add(cuff);
+    // ?v=25 soft rounded quilt mound (hidden when the bed is empty, swells gently over a sleeper)
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 8), blanketMat);
+    mound.scale.set(0.70, 0.001, 0.78);
+    mound.position.set(0, 0.10, 0.19);
+    mound.castShadow = true;
+    mound.visible = false;
+    blanket.add(mound);
     blanket.position.set(0, 0.34, 0);
     b.add(blanket);
+    b.userData.mound = mound;
 
     b.userData.blanket = blanket;
     b.userData.tuck = 0; // 0 = empty flat, 1 = tucked snugly over sleeping monster
@@ -1350,15 +1358,135 @@ export class Renderer3D {
       p.body.rotation.set(0, 0, 0);
     }
     if (p.head) p.head.rotation.set(0.06, Math.sin(t * 0.7 + uid) * 0.04, 0);
-    if (p.leftArm) { p.leftArm.rotation.set(0.05, 0, 0.12); }
-    if (p.rightArm) { p.rightArm.rotation.set(0.05, 0, -0.12); }
+    // arms relaxed close along the sides / over the chest
+    if (p.leftArm) { p.leftArm.rotation.set(-0.12, 0, -0.10); }
+    if (p.rightArm) { p.rightArm.rotation.set(-0.12, 0, 0.10); }
     if (p.leftLeg) { p.leftLeg.rotation.set(0, 0, 0); }
     if (p.rightLeg) { p.rightLeg.rotation.set(0, 0, 0); }
     // Cave lizard quadruped legs
-    if (p.fl) p.fl.rotation.set(0.2, 0, 0);
-    if (p.fr) p.fr.rotation.set(0.2, 0, 0);
-    if (p.bl) p.bl.rotation.set(-0.2, 0, 0);
-    if (p.br) p.br.rotation.set(-0.2, 0, 0);
+    if (p.fl) p.fl.rotation.set(0.55, 0, 0.25);
+    if (p.fr) p.fr.rotation.set(0.55, 0, -0.25);
+    if (p.bl) p.bl.rotation.set(-0.55, 0, 0.25);
+    if (p.br) p.br.rotation.set(-0.55, 0, -0.25);
+  }
+
+
+  // ?v=25 Den sleep helpers -------------------------------------------------
+  _heldItems(v) {
+    // Handheld weapons / shields / staffs / books are the Group nodes 3 levels below each arm pivot
+    // (arm pivot -> forearm -> hand -> held item). Hidden while sleeping, restored on waking.
+    if (v.heldItems) return v.heldItems;
+    const items = [];
+    const p = v.m.parts || {};
+    for (const a of [p.leftArm, p.rightArm]) {
+      if (!a) continue;
+      const walk = (o, d) => {
+        if (d === 3 && o.isGroup) { items.push(o); return; }
+        for (const c of o.children) if (c.isGroup) walk(c, d + 1);
+      };
+      walk(a, 0);
+    }
+    v.heldItems = items;
+    return items;
+  }
+
+  _visBox(obj, rel) {
+    // Bounding box of VISIBLE meshes under obj, expressed in rel's local frame.
+    rel.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(rel.matrixWorld).invert();
+    const box = new THREE.Box3();
+    const tmp = new THREE.Box3();
+    const m4 = new THREE.Matrix4();
+    const visit = (o) => {
+      if (!o.visible) return;
+      if (o.isMesh && o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        tmp.copy(o.geometry.boundingBox).applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+        box.union(tmp);
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(obj);
+    return box;
+  }
+
+  _baseScale(u) { return (SCALE[u.kind] || 0.8) * (1 + 0.05 * (u.level - 1)); }
+
+  _poseSleep(v, u, t, bx, bz) {
+    const kind = u.kind;
+    const bedX = wx(bx), bedZ = wz(bz);
+    const base = this._baseScale(u);
+    for (const it of this._heldItems(v)) it.visible = false;
+    v.m.group.scale.setScalar(base);
+    this._applySleepPose(v, t, u.id);
+    v.inner.position.set(0, 0, 0);
+
+    if (kind === 'wisp') {
+      // Wisp: no flip — hovers softly just above the pillow, dimmed glow, slow bob.
+      v.inner.rotation.set(0, 0, 0);
+      v.m.group.rotation.set(0, 0, 0);
+      const bb = this._visBox(v.m.group, v.root);
+      const k = Math.min(1, 0.62 / Math.max(0.01, bb.max.x - bb.min.x), 0.5 / Math.max(0.01, bb.max.z - bb.min.z));
+      v.m.group.scale.setScalar(base * k);
+      const b2 = this._visBox(v.m.group, v.root);
+      const bob = Math.sin(t * 1.4 + u.id) * 0.025;
+      v.root.position.set(bedX - (b2.min.x + b2.max.x) / 2, 0.60 + bob - b2.min.y, bedZ - 0.40 - (b2.min.z + b2.max.z) / 2);
+      if (!v.glowDimmed) {
+        v.glowSaved = [];
+        v.m.group.traverse((o) => { if (o.isSprite && o.material) { v.glowSaved.push([o.material, o.material.opacity]); o.material.opacity *= 0.55; } });
+        v.glowDimmed = true;
+      }
+      return;
+    }
+
+    if (kind === 'lizard') {
+      // Cave Lizard: horizontal quadruped — stays flat, turned so its head rests on the pillow (-Z), curled up.
+      v.inner.rotation.set(0, 0, 0);
+      v.m.group.rotation.set(0, Math.PI, 0);
+      const p = v.m.parts || {};
+      if (p.tail) p.tail.rotation.y = 1.1;          // tail curled around the body
+      if (p.head) p.head.rotation.set(0.18, -0.35, 0);
+      let bb = this._visBox(v.m.group, v.root);
+      const k = Math.min(1, 1.08 / Math.max(0.01, bb.max.z - bb.min.z), 0.72 / Math.max(0.01, bb.max.x - bb.min.x));
+      v.m.group.scale.setScalar(base * k);
+      bb = this._visBox(v.m.group, v.root);
+      const breath = 1 + Math.sin(t * 1.8 + u.id) * 0.018;
+      v.m.group.scale.y = base * k * breath;
+      // head end (min z after the 180° turn) on the pillow, belly resting on the mattress/pillow top
+      const cz = Math.max(-0.52 - bb.min.z, Math.min(-0.44 - bb.min.z, 0.55 - bb.max.z));
+      v.root.position.set(bedX - (bb.min.x + bb.max.x) / 2, 0.40 - bb.min.y, bedZ + cz);
+      return;
+    }
+
+    // Humanoids: lie FACE UP (face toward +Y ceiling), head on the pillow (-Z), feet under the blanket (+Z).
+    v.inner.rotation.set(-Math.PI / 2, 0, 0);
+    v.m.group.rotation.set(0, 0, 0);
+    let bb = this._visBox(v.m.group, v.root);
+    // clamp big Lv 4–5 units so nothing crosses headboard (-0.63) / footboard (+0.63) / side posts
+    const k = Math.min(1, 1.08 / Math.max(0.01, bb.max.z - bb.min.z), 0.74 / Math.max(0.01, bb.max.x - bb.min.x));
+    v.m.group.scale.setScalar(base * k);
+    bb = this._visBox(v.m.group, v.root);
+    // anchor by the head: top of the head/horns/crown rests on the pillow at z ≈ -0.46 (never past -0.55)
+    let cz = -0.46 - bb.min.z;
+    if (cz + bb.max.z > 0.56) cz = 0.56 - bb.max.z;
+    if (cz + bb.min.z < -0.55) cz = -0.55 - bb.min.z;
+    // back of the head rests on the pillow top (y ≈ 0.46)
+    let backY = bb.min.y;
+    const head = v.m.parts && v.m.parts.head;
+    if (head) { const hb = this._visBox(head, v.root); if (isFinite(hb.min.y)) backY = hb.min.y; }
+    let ry = 0.455 - backY;
+    if (ry + bb.min.y < 0.37) ry = 0.37 - bb.min.y; // never sink into the mattress
+    v.root.position.set(bedX - (bb.min.x + bb.max.x) / 2, ry, bedZ + cz);
+  }
+
+  _endSleep(v, u) {
+    for (const it of this._heldItems(v)) it.visible = true;
+    v.m.group.scale.setScalar(this._baseScale(u));
+    v.m.group.rotation.set(0, v.m.group.rotation.y, 0);
+    const p = v.m.parts || {};
+    if (p.tail && u.kind === 'lizard') p.tail.rotation.y = 0;
+    if (v.glowDimmed) { for (const [m, o] of v.glowSaved) m.opacity = o; v.glowDimmed = false; }
+    v.sleeping = false;
   }
 
   syncUnits(sim, dt, t, heldId) {
@@ -1389,7 +1517,7 @@ export class Renderer3D {
           carry.position.set(0, 0.75, 0.32); carry.visible = false; inner.add(carry);
         }
         this.unitGroup.add(root);
-        v = { root, inner, m, level: u.level, ring, carry, eyeMats: this._collectEyeMats(m.group), wasSleeping: false };
+        v = { root, inner, m, level: u.level, ring, carry, eyeMats: this._collectEyeMats(m.group), wasSleeping: false, sleeping: false };
         this.views.set(u.id, v);
       }
 
@@ -1397,16 +1525,12 @@ export class Renderer3D {
       v.root.visible = !u.held || u.id === heldId;
 
       if (sleeping) {
-        // Lie flat horizontally ON the mattress with head centered on the pillow (-Z) and torso/legs tucked UNDER the blanket!
+        // ?v=25 Den rest: face-up humanoids anchored by the head on the pillow, flat curled lizard, hovering wisp.
         const bedTile = u.bed >= 0 ? u.bed : (Math.floor(u.z) * N + Math.floor(u.x));
         const bx = (bedTile % N) + 0.5, bz = Math.floor(bedTile / N) + 0.5;
         sleepingBeds.set(bedTile, u.id);
-
-        v.root.position.set(wx(bx), 0.36, wz(bz) + 0.16);
-        v.inner.position.set(0, 0, 0);
-        v.inner.rotation.set(-Math.PI / 2, 0, 0);
-        v.m.group.rotation.y = Math.PI; // face up, head on pillow at -Z, feet at +Z under sheet!
-        this._applySleepPose(v, t, u.id);
+        v.sleeping = true;
+        this._poseSleep(v, u, t, bx, bz);
 
         // Dim emissive eyes while asleep
         if (!v.wasSleeping) {
@@ -1418,6 +1542,7 @@ export class Renderer3D {
           for (const em of v.eyeMats) em.mat.emissiveIntensity = em.base;
           v.wasSleeping = false;
         }
+        if (v.sleeping) this._endSleep(v, u);
         v.root.position.set(wx(u.x), u.held ? 1.1 + Math.sin(t * 6) * 0.08 : 0.04, wz(u.z));
         v.inner.position.set(0, 0, 0);
         v.inner.rotation.set(u.dead ? Math.PI / 2 * Math.min(1, (u.deadT || 0) / 0.5) : 0, 0, 0);
@@ -1446,8 +1571,15 @@ export class Renderer3D {
       const bl = bed.userData.blanket;
       if (bl) {
         const breath = k > 0.5 ? Math.sin(t * 1.8 + (occupantId || 0)) * 0.08 * k : 0;
-        bl.position.y = 0.34 + k * 0.03;
-        bl.scale.set(1 + k * 0.08, 1 + k * 1.55 + breath, 1 + k * 0.04);
+        // ?v=25: low, rounded quilt mound instead of the 2.55x flat-topped brick
+        bl.position.y = 0.34 + k * 0.01;
+        bl.scale.set(1 + k * 0.03, 1 + k * 0.18, 1 + k * 0.02);
+        const md = bed.userData.mound;
+        if (md) {
+          md.visible = k > 0.05;
+          const mh = Math.max(0.001, k * 0.30 + breath * 0.5);
+          md.scale.set(0.70 + k * 0.02, mh, 0.78);
+        }
       }
     }
 
