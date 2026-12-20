@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=31';
-import { Renderer3D } from './render3d.js?v=31';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=32';
+import { Renderer3D } from './render3d.js?v=32';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -195,7 +195,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=31 gothic Court menus
+// ---------------------------------------------------------------- ?v=32 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;

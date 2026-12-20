@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=31';
-import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=31';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=32';
+import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=32';
 
 // Enemy Hero — Scout: nimble hooded raider with recurve bow + upright dagger.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand at -X, left hand at +X.

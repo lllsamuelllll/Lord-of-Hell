@@ -19,7 +19,7 @@ function glowSprite(color, size, opacity = 0.6) {
   sp.scale.setScalar(size);
   return sp;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=31';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=32';
 
 // Option 1 — Skeleton, "Scrappy Melee Fighter". Rebuilt from scratch in the
 // locked sculpted hero style (sculpt-kit), with Lv 1–5 upgrades.
@@ -426,7 +426,7 @@ export function createModel(tier = 1) {
         rightArm.rotation.x = w * 0.35;
         head.rotation.set(0, 0, 0);
       } else if (state === 'attack') {
-        // ?v=31: locked-wrist shoulder chop. The wrist keeps ONE fixed angle to the fist for
+        // ?v=32: locked-wrist shoulder chop. The wrist keeps ONE fixed angle to the fist for
         // the whole swing (BLADE_CHOP), chosen in world space so the blade rises up-and-back
         // over the shoulder at the wind-up and slices forward-down at the strike.
         // (+arm.rotation.x = up & back on this rig.) The old code rolled the wrist to +0.35,

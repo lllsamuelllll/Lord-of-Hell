@@ -1,19 +1,19 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildDungeonRoom } from './dungeon-room.js?v=31';
-import { createModel as createGnasher } from './models/gnasher.js?v=31';
-import { createModel as createGoblin } from './models/goblin.js?v=31';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=31';
-import { createModel as createSkeleton } from './models/skeleton.js?v=31';
-import { createModel as createCaveLizard } from './models/cave-lizard.js?v=31';
-import { createModel as createNib } from './models/nib.js?v=31';
-import { createModel as createWisp } from './models/wisp.js?v=31';
-import { createModel as createWarlock } from './models/warlock.js?v=31';
-import { buildEnvironment } from './environment.js?v=31';
-import { createModel as createScout } from './models/scout.js?v=31';
-import { createModel as createKnight } from './models/knight.js?v=31';
-import { createModel as createMarshal } from './models/marshal.js?v=31';
-import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=31';
-import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom } from './models/rooms.js?v=31';
+import { buildDungeonRoom } from './dungeon-room.js?v=32';
+import { createModel as createGnasher } from './models/gnasher.js?v=32';
+import { createModel as createGoblin } from './models/goblin.js?v=32';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=32';
+import { createModel as createSkeleton } from './models/skeleton.js?v=32';
+import { createModel as createCaveLizard } from './models/cave-lizard.js?v=32';
+import { createModel as createNib } from './models/nib.js?v=32';
+import { createModel as createWisp } from './models/wisp.js?v=32';
+import { createModel as createWarlock } from './models/warlock.js?v=32';
+import { buildEnvironment } from './environment.js?v=32';
+import { createModel as createScout } from './models/scout.js?v=32';
+import { createModel as createKnight } from './models/knight.js?v=32';
+import { createModel as createMarshal } from './models/marshal.js?v=32';
+import { createDungeonHeart, createCreaturePortal, createHeroPortal, createTerrainShowcase } from './models/landmarks.js?v=32';
+import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom } from './models/rooms.js?v=32';
 
 const canvas = document.getElementById('viewport');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -446,7 +446,7 @@ function resolvePillars(pos, radius = 0.55) {
 
 
 // ---------------------------------------------------------------------------
-// ?v=31: 2D monster collision & separation physics (Room / Patrol / Attack).
+// ?v=32: 2D monster collision & separation physics (Room / Patrol / Attack).
 // Circles per monster, soft sideways avoidance steering, then an iterative
 // solid position solver (monster-monster, obstacles, walls) every frame.
 // ---------------------------------------------------------------------------

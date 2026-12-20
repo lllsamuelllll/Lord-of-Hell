@@ -9,7 +9,7 @@ export const SAVE_KEY = 'lord-of-hell-3d-v1';
 export const ROCK = 0, GOLD = 1, DUG = 2, OWN = 3, HEART = 4, PORTAL = 5, GATE = 6, BEDROCK = 7;
 
 export const TEMPO = 0.73;
-export const HEART_CAP = 300;
+export const HEART_CAP = 400;
 export const VAULT_TILE_CAP = 300;
 export const MELEE_INTERVAL = 1.4;
 export const RANGED_INTERVAL = 2.0;
@@ -34,11 +34,11 @@ export const LEVELS = [
   },
   {
     level: 2, name: 'Wider Cavern', sub: 'Broad chambers and an eastern Hero Gate.',
-    gold: 230, gateHp: 620, firstRaid: 170, raidGap: 145,
+    gold: 360, gateHp: 400, firstRaid: 210, raidGap: 160,
     heart: { x: 8, z: 17 }, portal: { x: 8, z: 13 }, gate: { x: 17, z: 3 }, gates: [{ x: 17, z: 3 }, { x: 4, z: 4 }],
     dugRects: [[11, 11, 15, 14], [14, 6, 17, 8]],
     bedrockRects: [[12, 8, 13, 9]],
-    veins: [[3, 16], [3, 17], [4, 17], [13, 18], [14, 18], [15, 17], [4, 10], [5, 10], [6, 9], [16, 12], [17, 12], [18, 13], [10, 5], [11, 5], [12, 5], [19, 18], [20, 18]],
+    veins: [[5, 17], [5, 18], [11, 17], [11, 18], [3, 16], [3, 17], [4, 17], [13, 18], [14, 18], [15, 17], [4, 10], [5, 10], [6, 9], [16, 12], [17, 12], [18, 13], [10, 5], [11, 5], [12, 5], [19, 18], [20, 18]],
     waves: [
       ['scout', 'scout'],
       ['scout', 'knight'],
@@ -301,7 +301,7 @@ export class Sim {
 
     for (const [x, z] of cfg.veins) if (inb(x, z) && this.tiles[idx(x, z)] === ROCK) set(x, z, GOLD);
     this.goldValue = new Float32Array(N * N);
-    for (let i = 0; i < N * N; i++) if (this.tiles[i] === GOLD) this.goldValue[i] = 90 + Math.floor(this.rng() * 60);
+    for (let i = 0; i < N * N; i++) if (this.tiles[i] === GOLD) this.goldValue[i] = 140 + Math.floor(this.rng() * 61);
 
     const hx = this.heart.x, hz = this.heart.z;
     for (let k = 0; k < 4; k++) this.spawn('nib', hx - 1 + (k % 2) * 2, hz - 1 + Math.floor(k / 2) * 2, 'ally');
@@ -582,6 +582,26 @@ export class Sim {
     if (!this.owned(x, z) && this.t(x, z) !== DUG) { this.emit('msg', { text: 'Drop onto open floor' }); return false; }
     u.x = x + 0.5; u.z = z + 0.5; u.held = false; u.path = null; u.job = null; u.state = 'idle'; u.slot = null; u.purpose = null;
     const di = idx(x, z);
+    if (u.kind === 'nib') {
+      u.timer = 0;
+      const near = (rad, fn) => {
+        for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
+          const nx = x + dx, nz = z + dz;
+          if (inb(nx, nz) && fn(nx, nz, idx(nx, nz))) return true;
+        }
+        return false;
+      };
+      let ftype = 'any', label = null;
+      if (this.room[di] && !this.built[di]) { ftype = 'build'; label = 'Building!'; }
+      else if (this.tiles[di] === DUG) { ftype = 'claim'; label = 'Claiming!'; }
+      else if (D4.some(([dx, dz]) => inb(x + dx, z + dz) && this.mark[idx(x + dx, z + dz)] && this.isSolidTile(x + dx, z + dz))) { ftype = 'dig'; label = 'Digging!'; }
+      else if (this.goldPile[di] > 0 && this.gold < this.goldCap()) { ftype = 'pickup'; label = 'Hauling!'; }
+      else if (near(1, (nx, nz, ni) => this.room[ni] && !this.built[ni])) { ftype = 'build'; label = 'Building!'; }
+      else if (near(1, (nx, nz, ni) => this.tiles[ni] === DUG)) { ftype = 'claim'; label = 'Claiming!'; }
+      else if (near(2, (nx, nz, ni) => this.mark[ni] && this.isSolidTile(nx, nz))) { ftype = 'dig'; label = 'Digging!'; }
+      u.focus = { type: ftype, x, z, r: 5, until: this.time + 25 };
+      if (label) this.pop(u.x, u.z, label, '#9de6ff', 1.2);
+    }
     if (u.team === 'ally' && u.kind !== 'nib' && this.room[di] === 'shrine' && this.built[di] && (u.hp < u.maxHp || (u.mood ?? 80) < 95)) {
       u.state = 'shrine'; u.timer = 14; u.slot = di; u.purpose = 'shrine';
     }
@@ -658,13 +678,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=31 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=32 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=31) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=32) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
@@ -1045,21 +1065,37 @@ export class Sim {
     u.timer = 0.6;
     const jobs = [];
     const busy = (type, x, z) => this.units.filter((o) => o !== u && o.kind === 'nib' && o.job && o.job.type === type && o.job.x === x && o.job.z === z).length;
+    const hasVaultSpace = this.gold < this.goldCap();
     for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
       const i = idx(x, z);
-      if (this.mark[i] && this.isSolidTile(x, z) && busy('dig', x, z) < 2 && D4.some(([dx, dz]) => this.walkable(x + dx, z + dz))) jobs.push({ type: 'dig', x, z, pri: 0 });
+      if (this.mark[i] && this.isSolidTile(x, z) && busy('dig', x, z) < 2 && D4.some(([dx, dz]) => this.walkable(x + dx, z + dz))) jobs.push({ type: 'dig', x, z, pri: 1 });
     }
-    if (u.carry <= 0) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const i = idx(x, z); if (this.goldPile[i] > 0 && busy('pickup', x, z) < 1) jobs.push({ type: 'pickup', x, z, pri: 1 }); }
+    if (u.carry <= 0 && hasVaultSpace) for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) { const i = idx(x, z); if (this.goldPile[i] > 0 && busy('pickup', x, z) < 1) jobs.push({ type: 'pickup', x, z, pri: 1.5 }); }
     for (let i = 0; i < N * N; i++) {
       const x = i % N, z = Math.floor(i / N);
-      if (this.room[i] && !this.built[i] && busy('build', x, z) < 2) jobs.push({ type: 'build', x, z, pri: 2 });
-      if (this.tiles[i] === DUG && this.claimable(x, z) && busy('claim', x, z) < 1) jobs.push({ type: 'claim', x, z, pri: this.claimMark[i] ? 1.5 : 3 });
+      if (this.room[i] && !this.built[i] && busy('build', x, z) < 2) jobs.push({ type: 'build', x, z, pri: this.room[i] === 'vault' ? 0 : 0.5 });
+      if (this.tiles[i] === DUG && this.claimable(x, z) && busy('claim', x, z) < 1) jobs.push({ type: 'claim', x, z, pri: this.claimMark[i] ? 2 : 3 });
       if (this.level >= 3 && x > 0 && x < N - 1 && z > 0 && z < N - 1 && this.tiles[i] === ROCK && !this.reinforced[i] && !this.mark[i] && busy('reinforce', x, z) < 1 && D4.some(([dx, dz]) => this.owned(x + dx, z + dz)) && D4.some(([dx, dz]) => this.walkable(x + dx, z + dz))) {
         jobs.push({ type: 'reinforce', x, z, pri: 4 });
       }
     }
     const heroes = this.heroes();
     const nearHero = (x, z) => heroes.some((h) => Math.hypot(h.x - (x + 0.5), h.z - (z + 0.5)) < 4.5);
+    if (u.focus && this.time >= u.focus.until) u.focus = null;
+    if (u.focus) {
+      const f = u.focus;
+      const local = jobs
+        .filter((j) => (f.type === 'any' || j.type === f.type) && Math.hypot(j.x - f.x, j.z - f.z) <= f.r && !nearHero(j.x, j.z))
+        .sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z));
+      if (local.length) {
+        for (const j of local.slice(0, 8)) {
+          const ok = (j.type === 'dig' || j.type === 'reinforce') ? this.goToAdjacent(u, j.x, j.z) : this.goTo(u, j.x, j.z);
+          if (ok) { u.job = j; u.state = 'goto'; return; }
+        }
+      } else {
+        u.focus = null;
+      }
+    }
     jobs.sort((a, b) => a.pri - b.pri || (Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z)));
     for (const j of jobs.slice(0, 12)) {
       if (nearHero(j.x, j.z)) continue;
