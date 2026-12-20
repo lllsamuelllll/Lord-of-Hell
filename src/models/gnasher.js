@@ -13,7 +13,7 @@ function glowSprite(color, size, opacity = 0.6) {
     grad.addColorStop(1, 'rgba(255,120,30,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
-    glowTexCache = new THREE.CanvasTexture(c);
+    glowTexCache = new THREE.CanvasTexture(c); glowTexCache.userData = { _shared: true };
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
   sp.scale.setScalar(size);
@@ -25,7 +25,7 @@ function halo(parent, color, size, opacity, x, y, z) {
   parent.add(h);
   return h;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=10';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
 
 // Gnasher — Lv 3 Heavy Bruiser (size reference on the Level 1 starter sheet).
 // Sculpted low-poly hero build: chunky crimson-orange blocky brute, big square

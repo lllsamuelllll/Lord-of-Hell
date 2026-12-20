@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=24';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=24';
-import { glowSprite } from './hero-common.js?v=24';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=26';
+import { glowSprite } from './hero-common.js?v=26';
 
 // ---------------------------------------------------------------------------
-// Lord of Hell — HD Upgrade #2 (?v=24): Dungeon Heart & Both Portals
+// Lord of Hell — HD Upgrade #2 (?v=26): Dungeon Heart & Both Portals
 // Matches dungeon-heart-portals-hd.jpg concept art.
 // Convention: +Y up, floor top at y = 0, front faces +Z. 1 tile = 1.6 units.
 // Every factory returns { group, update(t), lights } — shadowless point lights,
@@ -264,6 +264,7 @@ function getCreaturePortalTex() {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.center.set(0.5, 0.5);
   tex.anisotropy = 4;
+  tex.userData = { _shared: true };
   _creaturePortalTex = tex;
   return tex;
 }
@@ -350,6 +351,7 @@ function getHeroPortalTex() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.anisotropy = 4;
+  tex.userData = { _shared: true };
   _heroPortalTex = tex;
   return tex;
 }
@@ -805,7 +807,7 @@ export function createCreaturePortal() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. HERO GATE (?v=24 design, restored in ?v=25 after the file was truncated) —
+// 3. HERO GATE (?v=26 design, restored in ?v=26 after the file was truncated) —
 // winged ivory-and-gold arch, gold diamond inlays, gold keystone, spread ivory
 // wings with gold tips, two ivory/gold braziers, ONE radiant gold-blue light plane.
 // ---------------------------------------------------------------------------
@@ -1125,3 +1127,5 @@ export function createTerrainShowcase() {
   { const w = createStoneBrickWall(T - 0.3, 3); put(w, 1, 2, 0.04); const t = createWallTorch(1.1); t.position.set(0, 0.95, 0.5); w.add(t); ups.push(t.userData.update); }
   return { group, lights: [], update(t) { for (const u of ups) u(t); } };
 }
+
+for (const m of Object.values(M)) { if (m && m.userData) m.userData._shared = true; }

@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=11';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
 
 // Soft additive glow halo (same PS2/PSP polish as the approved Batch A + Skeleton).
 let glowTexCache = null;
@@ -14,7 +14,7 @@ function glowSprite(color, size, opacity = 0.6) {
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
-    glowTexCache = new THREE.CanvasTexture(c);
+    glowTexCache = new THREE.CanvasTexture(c); glowTexCache.userData = { _shared: true };
   }
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
   sp.scale.setScalar(size);

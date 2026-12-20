@@ -15,6 +15,7 @@ function canvasTex(draw) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 2;
+  t.userData = { _shared: true };
   return t;
 }
 
@@ -119,6 +120,7 @@ function dataTex(c, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = 4;
+  t.userData = { _shared: true };
   return t;
 }
 function makeCanvas(S) { const c = document.createElement('canvas'); c.width = c.height = S; return c; }
@@ -304,6 +306,7 @@ export function sculptMat(color, opts = {}) {
     envMapIntensity: surf ? (ENV_INTENSITY[kind] ?? 0.45) : 0.6,
   });
   if (surf) { const ns = NORMAL_SCALE[kind] ?? 0.4; m.normalScale = new THREE.Vector2(ns, ns); }
+  m.userData._shared = true;
   mats.set(key, m);
   return m;
 }
@@ -331,26 +334,33 @@ function finish(mesh) {
   return mesh;
 }
 
+const bevelBoxGeoCache = new Map();
 // Beveled box centered at origin. Bevels catch rim highlights like the concept art.
 export function bevelBox(w, h, d, mat, bevel = 0.018) {
   const b = Math.max(0.002, Math.min(bevel, w * 0.3, h * 0.3, d * 0.3));
-  const sw = w - 2 * b, sh = h - 2 * b, sd = Math.max(0.001, d - 2 * b);
-  const shape = new THREE.Shape();
-  shape.moveTo(-sw / 2, -sh / 2);
-  shape.lineTo(sw / 2, -sh / 2);
-  shape.lineTo(sw / 2, sh / 2);
-  shape.lineTo(-sw / 2, sh / 2);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: sd,
-    bevelEnabled: true,
-    bevelThickness: b,
-    bevelSize: b,
-    bevelOffset: 0,
-    bevelSegments: 2,
-    curveSegments: 1,
-  });
-  geo.translate(0, 0, -sd / 2);
+  const key = `${Math.round(w * 1000)}_${Math.round(h * 1000)}_${Math.round(d * 1000)}_${Math.round(b * 1000)}`;
+  let geo = bevelBoxGeoCache.get(key);
+  if (!geo) {
+    const sw = w - 2 * b, sh = h - 2 * b, sd = Math.max(0.001, d - 2 * b);
+    const shape = new THREE.Shape();
+    shape.moveTo(-sw / 2, -sh / 2);
+    shape.lineTo(sw / 2, -sh / 2);
+    shape.lineTo(sw / 2, sh / 2);
+    shape.lineTo(-sw / 2, sh / 2);
+    shape.closePath();
+    geo = new THREE.ExtrudeGeometry(shape, {
+      depth: sd,
+      bevelEnabled: true,
+      bevelThickness: b,
+      bevelSize: b,
+      bevelOffset: 0,
+      bevelSegments: 2,
+      curveSegments: 1,
+    });
+    geo.translate(0, 0, -sd / 2);
+    geo.userData._shared = true;
+    bevelBoxGeoCache.set(key, geo);
+  }
   return finish(new THREE.Mesh(geo, mat));
 }
 
@@ -380,22 +390,37 @@ export function bevelShape(points, depth, mat, bevel = 0.01, holes = []) {
   return finish(new THREE.Mesh(geo, mat));
 }
 
+const taperBoxGeoCache = new Map();
 // Tapered box: bottom face w0 x d0, top face w1 x d1, height h, centered.
 export function taperBox(w0, d0, w1, d1, h, mat) {
-  const geo = new THREE.BoxGeometry(1, h, 1, 1, 1, 1);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const top = y > 0;
-    pos.setX(i, pos.getX(i) * (top ? w1 : w0));
-    pos.setZ(i, pos.getZ(i) * (top ? d1 : d0));
+  const key = `${Math.round(w0 * 1000)}_${Math.round(d0 * 1000)}_${Math.round(w1 * 1000)}_${Math.round(d1 * 1000)}_${Math.round(h * 1000)}`;
+  let geo = taperBoxGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.BoxGeometry(1, h, 1, 1, 1, 1);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const top = y > 0;
+      pos.setX(i, pos.getX(i) * (top ? w1 : w0));
+      pos.setZ(i, pos.getZ(i) * (top ? d1 : d0));
+    }
+    geo.computeVertexNormals();
+    geo.userData._shared = true;
+    taperBoxGeoCache.set(key, geo);
   }
-  geo.computeVertexNormals();
   return finish(new THREE.Mesh(geo, mat));
 }
 
+const coneGeoCache = new Map();
 export function cone(r, h, mat, segments = 4) {
-  return finish(new THREE.Mesh(new THREE.ConeGeometry(r, h, segments), mat));
+  const key = `${Math.round(r * 1000)}_${Math.round(h * 1000)}_${segments}`;
+  let geo = coneGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.ConeGeometry(r, h, segments);
+    geo.userData._shared = true;
+    coneGeoCache.set(key, geo);
+  }
+  return finish(new THREE.Mesh(geo, mat));
 }
 
 export function add(parent, mesh, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {

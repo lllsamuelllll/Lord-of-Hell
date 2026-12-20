@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 
 // Soft additive glow halo (PS2/PSP polish), same as the approved monsters.
 let glowTexCache = null;
+const glowMatCache = new Map();
 export function glowSprite(color, size, opacity = 0.6) {
   if (!glowTexCache) {
     const c = document.createElement('canvas');
@@ -14,8 +15,16 @@ export function glowSprite(color, size, opacity = 0.6) {
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
     glowTexCache = new THREE.CanvasTexture(c);
+    glowTexCache.userData = { _shared: true };
   }
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity }));
+  const mk = `${color}_${Math.round(opacity * 100)}`;
+  let sm = glowMatCache.get(mk);
+  if (!sm) {
+    sm = new THREE.SpriteMaterial({ map: glowTexCache, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity });
+    sm.userData._shared = true;
+    glowMatCache.set(mk, sm);
+  }
+  const sp = new THREE.Sprite(sm);
   sp.scale.setScalar(size);
   return sp;
 }
@@ -57,4 +66,4 @@ export function closedFist(parent, glove, gloveLit, gloveDark, s = 1) {
   B(0.03, 0.024, 0.06, glove, 0.007, 0.04, 0.048, 0.012, -0.25, 0, 0.35);
   return f;
 }
-import { bevelBox as bevelBoxI } from '../sculpt-kit.js?v=12';
+import { bevelBox as bevelBoxI } from '../sculpt-kit.js?v=26';

@@ -2,23 +2,23 @@
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=25';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=25';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=25';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=25';
-import { createBuildScaffold } from '../models/rooms.js?v=25';
-import { glowSprite } from '../models/hero-common.js?v=25';
-import { createModel as createNib } from '../models/nib.js?v=25';
-import { createModel as createGoblin } from '../models/goblin.js?v=25';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=25';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=25';
-import { createModel as createWisp } from '../models/wisp.js?v=25';
-import { createModel as createWarlock } from '../models/warlock.js?v=25';
-import { createModel as createGnasher } from '../models/gnasher.js?v=25';
-import { createModel as createScout } from '../models/scout.js?v=25';
-import { createModel as createKnight } from '../models/knight.js?v=25';
-import { createModel as createMarshal } from '../models/marshal.js?v=25';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=25';
+import { buildEnvironment } from '../environment.js?v=26';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=26';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=26';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=26';
+import { createBuildScaffold } from '../models/rooms.js?v=26';
+import { glowSprite } from '../models/hero-common.js?v=26';
+import { createModel as createNib } from '../models/nib.js?v=26';
+import { createModel as createGoblin } from '../models/goblin.js?v=26';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=26';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=26';
+import { createModel as createWisp } from '../models/wisp.js?v=26';
+import { createModel as createWarlock } from '../models/warlock.js?v=26';
+import { createModel as createGnasher } from '../models/gnasher.js?v=26';
+import { createModel as createScout } from '../models/scout.js?v=26';
+import { createModel as createKnight } from '../models/knight.js?v=26';
+import { createModel as createMarshal } from '../models/marshal.js?v=26';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=26';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -37,6 +37,7 @@ function toTex(c, srgb = true) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = 4;
+  t.userData = { _shared: true };
   return t;
 }
 function makeNoise(ctx, S, seed, alpha, dark = true) {
@@ -375,13 +376,46 @@ function addBoxUVs(g) {
   return g;
 }
 
+// Safe recursive GPU resource disposal: frees non-shared geometries, materials, textures, and InstancedMesh buffers.
+function disposeMat(m) {
+  if (!m || m.userData?._shared) return;
+  for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+    const tex = m[k];
+    if (tex && !tex.userData?._shared && typeof tex.dispose === 'function') tex.dispose();
+  }
+  if (typeof m.dispose === 'function') m.dispose();
+}
+function disposeObject3D(root) {
+  if (!root) return;
+  root.traverse((o) => {
+    if (o.isInstancedMesh && typeof o.dispose === 'function') o.dispose();
+    if (o.geometry && !o.geometry.userData?._shared && typeof o.geometry.dispose === 'function') {
+      o.geometry.dispose();
+    }
+    if (o.material) {
+      if (Array.isArray(o.material)) { for (const m of o.material) disposeMat(m); }
+      else disposeMat(o.material);
+    }
+  });
+}
+
 export class Renderer3D {
   constructor(canvas) {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && Math.min(window.innerWidth || 0, window.innerHeight || 0) <= 1024);
     this.mobile = mobile;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
+    this.contextLost = false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+    }, false);
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this.terrainVersion = -1;
+    }, false);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -420,6 +454,7 @@ export class Renderer3D {
     key.shadow.camera.left = -26; key.shadow.camera.right = 26; key.shadow.camera.top = 26; key.shadow.camera.bottom = -26;
     key.shadow.bias = -0.0006;
     scene.add(key);
+    this.keyLight = key;
     const rim = new THREE.DirectionalLight(0x9fb0d8, 0.55);
     rim.position.set(-14, 9, -12);
     scene.add(rim);
@@ -435,10 +470,25 @@ export class Renderer3D {
 
     this.terrainGroup = new THREE.Group(); scene.add(this.terrainGroup);
     this.wallGroup = new THREE.Group(); this.terrainGroup.add(this.wallGroup);
+    this.landmarkGroup = new THREE.Group(); scene.add(this.landmarkGroup);
     this.propGroup = new THREE.Group(); scene.add(this.propGroup);
     this.wallPropGroup = new THREE.Group(); this.propGroup.add(this.wallPropGroup);
     this.unitGroup = new THREE.Group(); scene.add(this.unitGroup);
     this.fxGroup = new THREE.Group(); scene.add(this.fxGroup);
+
+    // Shared reusable geometries & materials (never recreated or disposed during gameplay)
+    this.tileGeo = addBoxUVs(createChamferedBoxGeometry(1, 0.06));
+    this.tileGeo.userData._shared = true;
+    this.unitRingGeo = new THREE.RingGeometry(0.34, 0.44, 20);
+    this.unitRingGeo.userData._shared = true;
+    this.rippleGeo = new THREE.RingGeometry(0.28, 0.42, 24);
+    this.rippleGeo.userData._shared = true;
+    this.fxBoltGeo = new THREE.SphereGeometry(0.13, 8, 6);
+    this.fxBoltGeo.userData._shared = true;
+    this.fxPartGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
+    this.fxPartGeo.userData._shared = true;
+    this.fxMats = new Map();
+    this.unitRingMats = new Map();
 
     this.terrainVersion = -1;
     this.views = new Map();
@@ -469,6 +519,28 @@ export class Renderer3D {
   setRoomTilt(on) {
     this.roomTilt = !!on;
     this._updateTargetElev();
+  }
+
+  _getFxMat(col) {
+    let m = this.fxMats.get(col);
+    if (!m) { m = new THREE.MeshBasicMaterial({ color: col }); m.userData._shared = true; this.fxMats.set(col, m); }
+    return m;
+  }
+
+  _getUnitRingMat(col) {
+    let m = this.unitRingMats.get(col);
+    if (!m) { m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }); m.userData._shared = true; this.unitRingMats.set(col, m); }
+    return m;
+  }
+
+  reset() {
+    for (const [, v] of this.views) { this.unitGroup.remove(v.root); disposeObject3D(v.root); }
+    this.views.clear();
+    for (const f of this.fx) { this.fxGroup.remove(f.o); disposeObject3D(f.o); }
+    this.fx = [];
+    for (const rp of this.ripples) { this.fxGroup.remove(rp.o); disposeObject3D(rp.o); }
+    this.ripples = [];
+    this.terrainVersion = -1;
   }
 
   resize() {
@@ -576,7 +648,7 @@ export class Renderer3D {
   // Instant visual tap feedback ring on tapped tile
   showTapRipple(tx, tz, color = 0xffe094, isWall = false) {
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.42, 24),
+      this.rippleGeo,
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })
     );
     ring.rotation.x = -Math.PI / 2;
@@ -588,19 +660,19 @@ export class Renderer3D {
 
   // ------------------------------------------------------------------ terrain
   rebuildTerrain(sim) {
-    // Clear floor meshes & wallGroup children cleanly
+    // Clear floor meshes & wallGroup children cleanly (dispose non-shared geometries, materials, and instanced buffers)
     for (let k = this.terrainGroup.children.length - 1; k >= 0; k--) {
       const c = this.terrainGroup.children[k];
       if (c === this.wallGroup) continue;
       this.terrainGroup.remove(c);
-      c.geometry?.dispose?.();
+      disposeObject3D(c);
     }
     while (this.wallGroup.children.length) {
       const c = this.wallGroup.children.pop();
-      c.geometry?.dispose?.();
+      disposeObject3D(c);
     }
 
-    const geo = addBoxUVs(createChamferedBoxGeometry(1, 0.06));
+    const geo = this.tileGeo;
     const dummy = new THREE.Object3D();
     const buckets = { rock: [], goldrock: [], dug: [], own: [], den: [], hatchery: [], train: [], vault: [] };
     const brickFaces = []; // { x, z, dx, dz, tileIdx }
@@ -1002,13 +1074,17 @@ export class Renderer3D {
   }
 
   rebuildProps(sim) {
-    // Clear propGroup (except wallPropGroup) & wallPropGroup
+    // Clear propGroup (except wallPropGroup) & wallPropGroup and dispose GPU resources
     for (let k = this.propGroup.children.length - 1; k >= 0; k--) {
       const c = this.propGroup.children[k];
       if (c === this.wallPropGroup) continue;
       this.propGroup.remove(c);
+      disposeObject3D(c);
     }
-    while (this.wallPropGroup.children.length) this.wallPropGroup.children.pop();
+    while (this.wallPropGroup.children.length) {
+      const c = this.wallPropGroup.children.pop();
+      disposeObject3D(c);
+    }
 
     this.animated = [];
     this.dummyViews = [];
@@ -1024,9 +1100,20 @@ export class Renderer3D {
       if (obj.update) this.animated.push(obj);
       return obj;
     };
-    this.heartObj = place(createDungeonHeart(), sim.heart.x + 0.5, sim.heart.z + 0.5, 0.64);
-    this.portalObj = place(createCreaturePortal(), sim.portal.x + 0.5, sim.portal.z + 0.5, 0.50);
-    this.gateObj = place(createHeroPortal(), sim.gate.x + 0.5, sim.gate.z + 0.5, 0.50, 0);
+    const placeLandmark = (obj, x, z, s = 1, ry = 0) => {
+      obj.group.position.set(wx(x), 0.04, wz(z));
+      obj.group.scale.setScalar(s);
+      obj.group.rotation.y = ry;
+      if (obj.group.parent !== this.landmarkGroup) this.landmarkGroup.add(obj.group);
+      if (obj.update) this.animated.push(obj);
+      return obj;
+    };
+    if (!this.heartObj) this.heartObj = createDungeonHeart();
+    if (!this.portalObj) this.portalObj = createCreaturePortal();
+    if (!this.gateObj) this.gateObj = createHeroPortal();
+    placeLandmark(this.heartObj, sim.heart.x + 0.5, sim.heart.z + 0.5, 0.64);
+    placeLandmark(this.portalObj, sim.portal.x + 0.5, sim.portal.z + 0.5, 0.50);
+    placeLandmark(this.gateObj, sim.gate.x + 0.5, sim.gate.z + 0.5, 0.50, 0);
     lightAnchors.push({ x: wx(sim.heart.x + 0.5), y: 2.1, z: wz(sim.heart.z + 0.5), col: 0xff3648, inten: 4.8 });
     lightAnchors.push({ x: wx(sim.portal.x + 0.5), y: 1.8, z: wz(sim.portal.z + 0.5), col: 0xb848ff, inten: 3.4 });
     lightAnchors.push({ x: wx(sim.gate.x + 0.5), y: 1.8, z: wz(sim.gate.z + 0.5), col: 0xffe298, inten: 3.6 });
@@ -1288,14 +1375,14 @@ export class Renderer3D {
     t.add(stick);
     const cup = bevelBox(0.16, 0.09, 0.16, iron, 0.015); cup.position.y = 0.24; t.add(cup);
     const fl = glowSprite(0xff9c38, 1.15, 0.85); fl.position.y = 0.42; t.add(fl);
-    const core = bevelBox(0.13, 0.22, 0.13, new THREE.MeshStandardMaterial({ color: 0xffc058, emissive: 0xff7818, emissiveIntensity: 1.9 }), 0.03);
+    const core = bevelBox(0.13, 0.22, 0.13, sculptMat(0xffc058, { emissive: 0xff7818, emissiveIntensity: 1.9, grain: false }), 0.03);
     core.position.y = 0.38; t.add(core);
     this.torchFlames.push({ fl, core, ph: Math.random() * 6.28, baseY: 0.42 });
     return t;
   }
 
   rebuildHighlights(sim) {
-    if (this.hl) this.scene.remove(this.hl);
+    if (this.hl) { this.scene.remove(this.hl); disposeObject3D(this.hl); this.hl = null; }
     const wallList = [], floorList = [];
     for (let i = 0; i < N * N; i++) {
       if (!sim.mark[i] && !sim.claimMark[i]) continue;
@@ -1496,7 +1583,7 @@ export class Renderer3D {
     for (const u of sim.units) {
       alive.add(u.id);
       let v = this.views.get(u.id);
-      if (v && v.level !== u.level) { this.unitGroup.remove(v.root); this.views.delete(u.id); v = null; }
+      if (v && v.level !== u.level) { this.unitGroup.remove(v.root); disposeObject3D(v.root); this.views.delete(u.id); v = null; }
       if (!v) {
         const m = MAKERS[u.kind](u.team === 'hero' ? undefined : u.level);
         const root = new THREE.Group();
@@ -1505,10 +1592,8 @@ export class Renderer3D {
         inner.add(m.group);
         const s = (SCALE[u.kind] || 0.8) * (1 + 0.05 * (u.level - 1));
         m.group.scale.setScalar(s);
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.34, 0.44, 20),
-          new THREE.MeshBasicMaterial({ color: u.team === 'hero' ? 0x5a8cff : (u.kind === 'nib' ? 0xc8a060 : 0xd0404a), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })
-        );
+        const ringCol = u.team === 'hero' ? 0x5a8cff : (u.kind === 'nib' ? 0xc8a060 : 0xd0404a);
+        const ring = new THREE.Mesh(this.unitRingGeo, this._getUnitRingMat(ringCol));
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07;
         root.add(ring);
         let carry = null;
@@ -1583,27 +1668,27 @@ export class Renderer3D {
       }
     }
 
-    for (const [id, v] of this.views) if (!alive.has(id)) { this.unitGroup.remove(v.root); this.views.delete(id); }
+    for (const [id, v] of this.views) if (!alive.has(id)) { this.unitGroup.remove(v.root); disposeObject3D(v.root); this.views.delete(id); }
   }
 
   // ------------------------------------------------------------------ fx
   addFx(kind, data) {
     if (kind === 'bolt') {
       const col = data.kind === 'wisp' ? 0x6fe8ff : 0x7dff6a;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: col }));
+      const s = new THREE.Mesh(this.fxBoltGeo, this._getFxMat(col));
       const gl = glowSprite(col, 0.8, 0.8); s.add(gl);
       this.fxGroup.add(s);
       this.fx.push({ o: s, life: 0.45, max: 0.45, from: [wx(data.x), 0.8, wz(data.z)], to: [wx(data.tx), 0.7, wz(data.tz)], type: 'bolt' });
     } else if (kind === 'chips' || kind === 'feathers' || kind === 'death') {
       const col = kind === 'feathers' ? 0xf4ecd8 : kind === 'death' ? 0x802030 : data.gold ? 0xffd24a : 0x6a5048;
       for (let k = 0; k < 5; k++) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), new THREE.MeshBasicMaterial({ color: col }));
+        const p = new THREE.Mesh(this.fxPartGeo, this._getFxMat(col));
         p.position.set(wx(data.x), kind === 'chips' ? 1.0 * this.wallScale : 0.6, wz(data.z));
         this.fxGroup.add(p);
         this.fx.push({ o: p, life: 0.6, max: 0.6, vel: [(Math.random() - 0.5) * 2, 1.5 + Math.random(), (Math.random() - 0.5) * 2], type: 'part' });
       }
     }
-    while (this.fx.length > 60) { const old = this.fx.shift(); this.fxGroup.remove(old.o); }
+    while (this.fx.length > 60) { const old = this.fx.shift(); this.fxGroup.remove(old.o); disposeObject3D(old.o); }
     if (kind === 'dummyhit') {
       for (const d of this.dummyViews) if (Math.hypot(d.position.x - wx(data.x), d.position.z - wz(data.z)) < 0.3) d.userData.hit = 1;
     }
@@ -1620,7 +1705,7 @@ export class Renderer3D {
         f.o.position.x += f.vel[0] * dt; f.o.position.y += f.vel[1] * dt; f.o.position.z += f.vel[2] * dt;
         f.o.rotation.x += dt * 5;
       }
-      if (f.life <= 0) this.fxGroup.remove(f.o);
+      if (f.life <= 0) { this.fxGroup.remove(f.o); disposeObject3D(f.o); }
     }
     this.fx = this.fx.filter((f) => f.life > 0);
 
@@ -1632,8 +1717,7 @@ export class Renderer3D {
       rp.o.material.opacity = 0.9 * (1 - k);
       if (rp.age >= rp.life) {
         this.fxGroup.remove(rp.o);
-        rp.o.geometry.dispose();
-        rp.o.material.dispose();
+        disposeObject3D(rp.o);
       }
     }
     this.ripples = this.ripples.filter((rp) => rp.age < rp.life);
@@ -1689,6 +1773,7 @@ export class Renderer3D {
   }
 
   render(sim, dt, t) {
+    if (this.contextLost) return;
     if (sim.tiles && sim.version !== this.terrainVersion) this.rebuildTerrain(sim);
     this.updateCamera(dt);
     for (const a of this.animated || []) a.update(t);

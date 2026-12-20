@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=14';
-import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom, createBuildScaffold } from './models/rooms.js?v=14';
-import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=14';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=26';
+import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom, createBuildScaffold } from './models/rooms.js?v=26';
+import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=26';
 
 export const TILE_SIZE = 1.6;
 export const GRID_SIZE = 7; // 7x7 dungeon room

@@ -72,8 +72,8 @@ export function createChamferedBoxGeometry(size = 1.0, bevel = 0.085) {
 
 // Micro-seam: voxels are 0.985 wide so a hairline dark gap separates neighbours,
 // which (together with AO) gives the crisp voxel grid of the concept art.
-const UNIT_BOX = createChamferedBoxGeometry(0.985, 0.09);
-const SOLID_BOX = createChamferedBoxGeometry(1.0, 0.07);
+const UNIT_BOX = createChamferedBoxGeometry(0.985, 0.09); UNIT_BOX.userData._shared = true;
+const SOLID_BOX = createChamferedBoxGeometry(1.0, 0.07); SOLID_BOX.userData._shared = true;
 
 const matCache = new Map();
 
@@ -94,6 +94,7 @@ export function getMat(hex, opts = {}) {
     emissiveIntensity,
     flatShading: false,
   });
+  m.userData._shared = true;
   matCache.set(key, m);
   return m;
 }

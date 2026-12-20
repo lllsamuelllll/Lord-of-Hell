@@ -1,6 +1,6 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=25';
-import { Renderer3D } from './render3d.js?v=25';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, TOTAL_WAVES } from './sim.js?v=26';
+import { Renderer3D } from './render3d.js?v=26';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -28,11 +28,14 @@ function sfx(name) {
   if (muted) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
     const o = actx.createOscillator(), g = actx.createGain();
     const f = { mark: 520, build: 300, slap: 160, wave: 110 }[name] || 400;
     o.frequency.value = f; o.type = name === 'slap' ? 'square' : 'triangle';
     g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.18);
-    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.2);
+    o.connect(g).connect(actx.destination);
+    o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) {} };
+    o.start(); o.stop(actx.currentTime + 0.2);
   } catch (e) {}
 }
 
@@ -69,7 +72,7 @@ function loadSaved() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) r
 function startGame(saved) {
   try {
     try { bindSim(new Sim(saved || null)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null)); }
-    view.terrainVersion = -1;
+    view.reset();
     $('title').classList.add('hidden'); $('menu').classList.add('hidden'); $('endScreen').classList.add('hidden');
     paused = false;
     view.cam.tx = (11.5 - N / 2) * 1.6; view.cam.tz = (14.5 - N / 2) * 1.6;

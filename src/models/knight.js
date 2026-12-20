@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=14';
-import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=14';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=26';
+import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=26';
 
 // Enemy Hero — Knight: armored crusader, kite shield + upright broadsword.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand (sword) at -X, shield (left hand) at +X.
