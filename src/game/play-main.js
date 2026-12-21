@@ -1,6 +1,9 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=35';
-import { Renderer3D } from './render3d.js?v=35';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=36';
+const IS_DEMO = !!window.LOH_DEMO;
+const MAX_LEVEL = IS_DEMO ? 3 : LEVELS.length;
+const ACTIVE_SAVE_KEY = IS_DEMO ? 'lord-of-hell-demo-v1' : SAVE_KEY;
+import { Renderer3D } from './render3d.js?v=36';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -63,7 +66,7 @@ function showEnd(win) {
   $('menu').classList.add('hidden');
   const lv = sim ? sim.level : 1;
   const cfg = sim ? sim.levelCfg : LEVELS[0];
-  const hasNext = win && lv < LEVELS.length;
+  const hasNext = win && lv < MAX_LEVEL;
   const nextBtn = $('nextLevelBtn');
   const againBtn = $('againBtn');
   const newCampBtn = $('newCampBtn');
@@ -78,12 +81,12 @@ function showEnd(win) {
       againBtn.textContent = 'REPLAY LEVEL';
       if (newCampBtn) newCampBtn.hidden = true;
     } else {
-      $('endTitle').textContent = 'CAMPAIGN VICTORY';
-      if ($('endSub')) $('endSub').textContent = 'all ' + LEVELS.length + ' realms conquered';
+      $('endTitle').textContent = IS_DEMO ? 'DEMO COMPLETE' : 'CAMPAIGN VICTORY';
+      if ($('endSub')) $('endSub').textContent = IS_DEMO ? 'all 3 demo realms conquered' : ('all ' + MAX_LEVEL + ' realms conquered');
       $('endText').textContent = 'Every Hero Gate has fallen. You are the undisputed Lord of Hell!';
       if (nextBtn) nextBtn.hidden = true;
       againBtn.className = 'court-primary court-gold';
-      againBtn.textContent = 'NEW CAMPAIGN';
+      againBtn.textContent = IS_DEMO ? 'PLAY AGAIN' : 'NEW CAMPAIGN';
       if (newCampBtn) newCampBtn.hidden = true;
     }
   } else {
@@ -99,8 +102,8 @@ function showEnd(win) {
 }
 
 // ---------------------------------------------------------------- save
-function save() { if (!sim) return; try { localStorage.setItem(SAVE_KEY, sim.serialize()); } catch (e) {} }
-function loadSaved() { try { const s = localStorage.getItem(SAVE_KEY); if (!s) return null; const d = JSON.parse(s); return d && d.v === 1 && !d.over ? s : null; } catch (e) { return null; } }
+function save() { if (!sim) return; try { localStorage.setItem(ACTIVE_SAVE_KEY, sim.serialize()); } catch (e) {} }
+function loadSaved() { try { const s = localStorage.getItem(ACTIVE_SAVE_KEY); if (!s) return null; const d = JSON.parse(s); return d && d.v === 1 && !d.over ? s : null; } catch (e) { return null; } }
 function startGame(saved, levelNum = 1) {
   try {
     try { bindSim(new Sim(saved || null, levelNum)); } catch (e) { console.warn('load failed', e); bindSim(new Sim(null, levelNum)); }
@@ -118,16 +121,17 @@ function startGame(saved, levelNum = 1) {
     console.error(err);
   }
 }
-let godMode = false; try { godMode = localStorage.getItem('loh-god') === '1'; } catch (e) {}
+let godMode = false; if (!IS_DEMO) { try { godMode = localStorage.getItem('loh-god') === '1'; } catch (e) {} }
 function syncGod() {
+  if (IS_DEMO) { if ($('lvGodBtn')) $('lvGodBtn').hidden = true; if ($('pauseGodBtn')) $('pauseGodBtn').hidden = true; if ($('godChip')) $('godChip').hidden = true; return; }
   const t = 'GOD MODE: ' + (godMode ? 'ON' : 'OFF');
   ['lvGodBtn', 'pauseGodBtn'].forEach((id) => { if ($(id)) $(id).textContent = t; });
   if ($('godChip')) $('godChip').hidden = !(godMode && sim);
 }
-function setGod(on) { godMode = on; try { localStorage.setItem('loh-god', on ? '1' : '0'); } catch (e) {} if (sim) sim.godMode = on; syncGod(); }
+function setGod(on) { if (IS_DEMO) return; godMode = on; try { localStorage.setItem('loh-god', on ? '1' : '0'); } catch (e) {} if (sim) sim.godMode = on; syncGod(); }
 (function buildLvGrid() {
   const g = $('lvGrid');
-  LEVELS.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.lv = i + 1; b.innerHTML = '<b>LV ' + (i + 1) + '</b>' + c.name; b.onclick = () => startGame(null, i + 1); g.appendChild(b); });
+  LEVELS.slice(0, MAX_LEVEL).forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.lv = i + 1; b.innerHTML = '<b>LV ' + (i + 1) + '</b>' + c.name; b.onclick = () => startGame(null, i + 1); g.appendChild(b); });
 })();
 function openLvSelect() { $('lvSelect').classList.remove('hidden'); syncGod(); }
 $('lvSelBtn').onclick = openLvSelect;
@@ -139,16 +143,16 @@ syncGod();
 $('newBtn').addEventListener('click', () => startGame(null, 1));
 $('continueBtn').addEventListener('click', () => startGame(loadSaved()));
 if ($('nextLevelBtn')) $('nextLevelBtn').addEventListener('click', () => {
-  const nextLv = sim ? Math.min(LEVELS.length, sim.level + 1) : 2;
+  const nextLv = sim ? Math.min(MAX_LEVEL, sim.level + 1) : 2;
   startGame(null, nextLv);
 });
 $('againBtn').addEventListener('click', () => {
-  const targetLv = (sim && sim.over === 'win' && sim.level >= LEVELS.length) ? 1 : (sim ? sim.level : 1);
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  const targetLv = (sim && sim.over === 'win' && sim.level >= MAX_LEVEL) ? 1 : (sim ? sim.level : 1);
+  try { localStorage.removeItem(ACTIVE_SAVE_KEY); } catch (e) {}
   startGame(null, targetLv);
 });
 if ($('newCampBtn')) $('newCampBtn').addEventListener('click', () => {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  try { localStorage.removeItem(ACTIVE_SAVE_KEY); } catch (e) {}
   startGame(null, 1);
 });
 function refreshContinue() {
@@ -156,7 +160,7 @@ function refreshContinue() {
   const s = loadSaved();
   if (s) {
     let lv = 1;
-    try { lv = Math.max(1, Math.min(LEVELS.length, Number(JSON.parse(s).level) || 1)); } catch (e) {}
+    try { lv = Math.max(1, Math.min(MAX_LEVEL, Number(JSON.parse(s).level) || 1)); } catch (e) {}
     c.textContent = 'CONTINUE · LV ' + lv;
     c.hidden = false;
   } else c.hidden = true;
@@ -215,7 +219,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=35 gothic Court menus
+// ---------------------------------------------------------------- ?v=36 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -265,7 +269,7 @@ $('menuNewBtn').onclick = () => {
     return;
   }
   resetNewConfirm();
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  try { localStorage.removeItem(ACTIVE_SAVE_KEY); } catch (e) {}
   startGame(null);
 };
 

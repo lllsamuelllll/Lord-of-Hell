@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Lord of Hell — Play</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e0a12; color: #f3e6cf;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #viewport { display: block; width: 100%; height: 100%; touch-action: none; }
+    #overlay { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+    .tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .tag .lv { font-size: 9px; font-weight: 800; color: #ffe1a0; background: rgba(20,10,18,.75); border: 1px solid #8a6434; border-radius: 5px; padding: 0 3px; line-height: 12px; }
+    .tag .lv.hero { color: #cfe0ff; border-color: #5a78c0; }
+    .tag .hp { width: 30px; height: 5px; background: rgba(0,0,0,.65); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; overflow: hidden; }
+    .tag .hp i { display: block; height: 100%; background: #5fd35a; }
+    .tag .hp.hero i { background: #5a8cff; }
+    .tag .xp { width: 30px; height: 3px; margin-top: 1px; background: rgba(0,0,0,.65); border: 1px solid rgba(0,0,0,.8); border-radius: 3px; overflow: hidden; }
+    .tag .xp i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#e0a82e,#ffd966); }
+    .tag .xp.max i { background: linear-gradient(90deg,#ffd966,#fff4c2,#ffd966); box-shadow: 0 0 3px #ffe58a; }
+    .tag .zzz { display: none; font-size: 12px; font-weight: 800; color: #cfe0ff; text-shadow: 0 1px 2px #000; animation: zz 1.6s ease-in-out infinite; }
+    @keyframes zz { 0%,100% { transform: translateY(0); opacity: .6 } 50% { transform: translateY(-4px); opacity: 1 } }
+    .pop { position: absolute; left: 0; top: 0; font-size: 13px; font-weight: 900; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
+    .hud-top { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 4; pointer-events: none; align-items: flex-start; }
+    .chip { pointer-events: auto; background: rgba(28,16,26,.88); border: 1px solid #8a6434; border-radius: 9px; padding: 4px 7px; font-size: 12px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,.4); white-space: nowrap; }
+    .chip small { font-weight: 600; color: #c7b6a4; }
+    .gold { color: #ffd24a; } .heart { color: #ff6a7a; } .wave { color: #bcd2ff; } .lv-chip { color: #f6d58b; border-color: #c29349; background: rgba(46,24,18,.92); } .chip.mana { color: #7ad4ff; border-color: rgba(122,212,255,0.48); background: rgba(16,28,46,.92); }
+    .tag .mood { font-size: 13px; line-height: 1; margin-bottom: 1px; filter: drop-shadow(0 1px 2px #000); }
+    .tag .mood.angry { animation: moodPulse 0.9s infinite alternate; }
+    @keyframes moodPulse { from { transform: scale(1); } to { transform: scale(1.22); } }
+    #healBtn { border-color: rgba(94,255,200,0.52); color: #8af7dc; background: linear-gradient(180deg, #163b38, #0d2424); }
+    #healBtn.active { background: linear-gradient(180deg, #1d6458, #11423a); border-color: #5effc8; color: #eafffa; }
+    .court-screen button.court-gold {
+      background: linear-gradient(180deg,#c58b32,#7a4a12) padding-box,linear-gradient(145deg,#fff0b8,#c98f3b 50%,#f8d780) border-box !important;
+      color: #fff9e6 !important;
+      box-shadow: inset 0 0 0 1px #422408, inset 0 2px 0 rgba(255,240,190,.35), 0 4px 0 #100910, 0 8px 18px rgba(0,0,0,.45) !important;
+    }
+    button { touch-action: manipulation; background: linear-gradient(180deg, #4b1d28, #2d111a); color: #f6e7cb; border: 1px solid #b88a44; border-radius: 9px;
+      padding: 8px 8px; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.4); font-family: inherit; }
+    button.active { background: linear-gradient(180deg, #b87324, #7e4613); border-color: #ffe094; color: #fff8e6; }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: .45; }
+    .mini { padding: 4px 7px; font-size: 13px; border-radius: 8px; min-width: 30px; }
+    .tools { margin-left: auto; display: flex; gap: 3px; pointer-events: auto; }
+    .hud-bottom { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 6px; right: 6px; display: flex; flex-direction: column; gap: 5px; align-items: center; z-index: 4; }
+    .bar { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; width: 100%; }
+    .bar button { flex: 1 1 0; max-width: 120px; min-height: 42px; }
+    .wavebtn { font-size: 10px; line-height: 1.1; max-width: 62px !important; flex: 0 0 58px !important; border-color: #6f8fd0; background: linear-gradient(180deg, #1f2f5a, #131c38); }
+    .rooms button { font-size: 11px; padding: 6px 3px; min-height: 40px; }
+    .rooms small { display: block; font-weight: 600; color: #ffd98a; font-size: 10px; }
+    #msg { position: fixed; left: 50%; transform: translateX(-50%); top: max(78px, calc(env(safe-area-inset-top) + 72px)); z-index: 5; pointer-events: none;
+      background: rgba(20,10,16,.86); border: 1px solid #b88a44; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 13px; max-width: 92vw; text-align: center;
+      opacity: 0; transition: opacity .25s; }
+    #msg.show { opacity: 1; }
+    #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 5; pointer-events: none; font-size: 26px; font-weight: 900; color: #ffd27a;
+      text-shadow: 0 2px 0 #3a0c12, 0 0 18px #ff5a2a; opacity: 0; transition: opacity .3s; letter-spacing: .04em; }
+    #banner.show { opacity: 1; }
+    #hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 100px); font-size: 11px; color: #d8c8b0; background: rgba(20,10,16,.6); padding: 2px 8px; border-radius: 8px; z-index: 3; pointer-events: none; }
+    .overlay-screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(ellipse at 50% 40%, rgba(80,20,30,.75), rgba(8,4,10,.94)); text-align: center; padding: 20px; }
+    .overlay-screen.hidden { display: none; }
+    .logo { font-size: 46px; font-weight: 900; letter-spacing: .06em; color: #ffcf6a; text-shadow: 0 3px 0 #5a1018, 0 0 26px #ff5a1a; line-height: 1; }
+    .logo small { display: block; font-size: 13px; letter-spacing: .3em; color: #e0b8a0; margin-top: 8px; font-weight: 700; }
+    .overlay-screen button { min-width: 220px; min-height: 50px; font-size: 18px; }
+    .overlay-screen p { max-width: 340px; font-size: 13px; color: #d8c4ae; margin: 0; line-height: 1.45; }
+
+    /* ===== ?v=36 THE MONSTER COURT menus — ported from mossvault-3d.html (gilded gothic Throne title + pause) ===== */
+    :root {
+      --court-gold: #c59950; --court-gold-light: #ffe0a0; --court-gold-dark: #674323;
+      --court-ivory: #f5e6c8; --court-plum: #21121f; --court-burgundy: #651c34;
+      --throne-art: url("./assets/throne-art.webp");
+    }
+    .court-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .court-screen { z-index: 10; color: var(--court-ivory); }
+    .court-screen.dim { background: rgba(12,7,17,.78); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    .court-screen .panel {
+      position: relative; width: min(520px,100%); padding: 25px 25px 24px;
+      color: var(--court-ivory); font-family: "Trebuchet MS",Arial,sans-serif;
+      background: radial-gradient(ellipse at 50% 0%,#3a1e35 0,transparent 62%),linear-gradient(145deg,#281626,#190f1f);
+      border: 2px solid var(--court-gold); border-radius: 7px;
+      box-shadow: inset 0 0 0 3px #382339,inset 0 0 0 4px #725033,0 18px 70px #000b,0 0 0 2px #0d0910;
+      max-height: calc(100svh - 24px); overflow-y: auto;
+    }
+    .court-screen .panel h1 {
+      margin: 0; font-family: Georgia,"Times New Roman",serif; color: var(--court-gold-light); font-size: 36px;
+      font-weight: 800; letter-spacing: .065em; text-shadow: 0 2px #754320,0 4px 12px #0008;
+    }
+    .court-screen .panel p { color: #e2d1bd; line-height: 1.5; margin: 6px 0 0; }
+    .court-screen .panel .sub { color: #bc9e7c; font-size: 13px; letter-spacing: .1em; }
+    .court-screen .panel button, .court-screen .panel a.court-btn {
+      position: relative; display: block; width: 100%; flex: none; min-height: 48px; padding: 11px 16px; margin: 10px 0 0;
+      border: 2px solid transparent; border-radius: 4px; color: var(--court-ivory); text-decoration: none; text-align: center;
+      font-family: "Trebuchet MS",Arial,sans-serif; font-size: 14px; font-weight: 800;
+      letter-spacing: .045em; line-height: 1.2; cursor: pointer; box-sizing: border-box;
+      background: linear-gradient(180deg,#70213b,#421426) padding-box,linear-gradient(145deg,#f1c87e,#896039 52%,#d6aa65) border-box;
+      box-shadow: inset 0 0 0 1px #2a1222,inset 0 2px 0 #b67b5738,0 4px 0 #100910,0 7px 12px #0004;
+      transition: filter .16s ease,transform .16s ease;
+      -webkit-appearance: none; appearance: none; touch-action: manipulation;
+    }
+    .court-screen .panel a.court-btn { display: flex; align-items: center; justify-content: center; }
+    .court-screen .panel button:hover, .court-screen .panel a.court-btn:hover { filter: brightness(1.16); transform: translateY(-1px); }
+    .court-screen .panel button:active, .court-screen .panel a.court-btn:active { transform: translateY(2px) scale(1); filter: brightness(1.06); }
+    .court-screen .panel button:focus-visible { outline: 3px solid #ffdf96; outline-offset: 4px; }
+    .court-screen .panel .court-primary, .court-screen .throne-actions #continueBtn:not([hidden]),
+    .court-screen .throne-actions #continueBtn[hidden] + #newBtn {
+      color: #fff0b9; background: linear-gradient(180deg,#b26420,#7e351b) padding-box,linear-gradient(145deg,#fff0a8,#cd8634 58%,#ffe7a1) border-box;
+      text-shadow: 0 2px 0 #602315; box-shadow: inset 0 0 0 1px #804a24,inset 0 2px 0 #fff0b92e,0 4px 0 #2b1120,0 0 24px #d68a3128;
+    }
+    .court-screen .panel .court-secondary, .court-screen .panel .court-settings button, .court-screen .throne-utilities button, .court-screen .throne-utilities a, .court-screen .panel a.court-btn.court-secondary,
+    .court-screen .throne-actions #continueBtn:not([hidden]) + #newBtn {
+      background: linear-gradient(180deg,#352237,#231526) padding-box,linear-gradient(145deg,#bf925b,#674b36 54%,#bb925b) border-box;
+      color: var(--court-ivory); text-shadow: none;
+    }
+    .court-screen .panel .court-danger { background: #21131f; color: #d68d86; border: 1px solid #754047; box-shadow: none; }
+    .court-panel-heading { text-align: center; margin-bottom: 12px; }
+    .court-crest { width: 42px; height: 28px; display: block; margin: 0 auto 7px; fill: #d3a552; stroke: #f5d38e; stroke-width: 1.4; stroke-linejoin: round; }
+    .court-screen .court-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 10px; }
+    .court-screen .court-pair button, .court-screen .court-pair a.court-btn { margin: 0; font-size: 12px; }
+    .court-rule { height: 14px; display: flex; align-items: center; gap: 10px; margin: 16px 0 3px; color: #9d6f3b; font-size: 9px; }
+    .court-rule::before,.court-rule::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg,transparent,#9d6f3b); }
+    .court-rule::after { transform: rotate(180deg); }
+    .court-screen .court-settings { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 14px 0 10px; }
+    .court-screen .court-settings button { min-height: 44px; margin: 0; font-size: 11px; color: #c8b49b; }
+    .court-screen .throne-pause #resumeBtn { min-height: 56px; font-size: 18px; margin-top: 4px; }
+    .court-screen .throne-pause #menuNewBtn { margin-top: 12px; min-height: 43px; font-size: 12px; }
+    .court-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin: 4px 0 12px; }
+    .court-summary div { background: #160d1a; border: 1px solid #5e4230; border-radius: 4px; padding: 6px 2px 5px; text-align: center; }
+    .court-summary small { display: block; font-size: 8px; letter-spacing: .1em; color: #bc9e7c; font-weight: 700; }
+    .court-summary b { display: block; font-size: 14px; color: #ffe0a0; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* Throne title */
+    .court-screen.throne-title {
+      position: fixed; inset: 0; isolation: isolate; display: grid; grid-template-columns: 45% 55%;
+      width: 100%; min-height: 100svh; margin: 0; padding: 0; border: 0; border-radius: 0;
+      background: #21121f; box-shadow: none; overflow: hidden;
+    }
+    .throne-scene { position: absolute; inset: 0; z-index: -2; background-image: var(--throne-art); background-size: cover; background-position: right center; background-repeat: no-repeat; }
+    .throne-title-content {
+      position: relative; isolation: isolate; grid-column: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100svh; padding: max(30px,env(safe-area-inset-top)) clamp(24px,3.4vw,76px) max(30px,env(safe-area-inset-bottom));
+    }
+    .throne-title-content::before {
+      content: ""; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(90deg,#21121f 0%,#21121f 87%,rgba(33,18,31,.98) 94%,rgba(33,18,31,.7) 100%);
+      box-shadow: 24px 0 38px 8px #21121fc9;
+    }
+    .court-screen.throne-title h1.throne-wordmark {
+      display: block; flex: 0 0 auto; width: min(100%,430px); aspect-ratio: 610 / 390; margin: 0 0 18px;
+      background-image: var(--throne-art); background-repeat: no-repeat;
+      background-size: 274.0984% 241.2821%; background-position: 2.3541% 0%;
+      font-size: 0; line-height: 0; letter-spacing: 0; color: transparent; text-shadow: none;
+      -webkit-mask-image: linear-gradient(90deg,transparent 0%,#000 3%,#000 97%,transparent 100%);
+      mask-image: linear-gradient(90deg,transparent 0%,#000 3%,#000 97%,transparent 100%);
+    }
+    .throne-actions { width: 100%; display: grid; gap: 15px; }
+    .court-screen .throne-actions button {
+      margin: 0; width: 100%; min-height: 64px; font-size: clamp(17px,1.7vw,28px); letter-spacing: .035em;
+      border: 2px solid transparent; border-radius: 4px; color: var(--court-ivory); font-family: "Trebuchet MS",Arial,sans-serif; font-weight: 800;
+      background: linear-gradient(180deg,#70213b,#421426) padding-box,linear-gradient(145deg,#f1c87e,#896039 52%,#d6aa65) border-box;
+      box-shadow: inset 0 0 0 1px #2a1222,inset 0 2px 0 #b67b5738,0 4px 0 #100910,0 7px 12px #0004;
+      clip-path: polygon(11px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 11px),calc(100% - 11px) 100%,11px 100%,0 calc(100% - 11px),0 11px);
+      touch-action: manipulation;
+    }
+    .throne-actions button::before,.throne-actions button::after { content: ""; position: absolute; top: calc(50% - 4px); width: 8px; height: 8px; background: linear-gradient(135deg,#ffe4a1,#b8843c); transform: rotate(45deg); box-shadow: 1px 1px 0 #351a1f; }
+    .throne-actions button::before { left: 16px; }
+    .throne-actions button::after { right: 16px; }
+    .throne-utilities { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding-top: 25px; margin-top: 22px; border-top: 1px solid #6d4b3b; }
+    .court-screen .throne-utilities button, .court-screen .throne-utilities a {
+      margin: 0; width: 100%; padding: 10px 5px; min-height: 48px; font-size: clamp(9px,.88vw,13px); letter-spacing: .015em; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center; text-decoration: none; border: 2px solid transparent; border-radius: 4px;
+      font-family: "Trebuchet MS",Arial,sans-serif; font-weight: 800; color: var(--court-ivory); touch-action: manipulation;
+      background: linear-gradient(180deg,#352237,#231526) padding-box,linear-gradient(145deg,#bf925b,#674b36 54%,#bb925b) border-box;
+      box-shadow: inset 0 0 0 1px #2a1222,0 4px 0 #100910;
+    }
+    .court-screen #bootStatus { font-size: 12px; text-align: center; margin-top: 16px; color: #f0b783; min-height: 18px; max-width: 340px; word-break: break-word; }
+    .court-screen #bootStatus:empty { display: none; }
+    .court-screen [hidden] { display: none !important; }
+    .court-screen.hidden { display: none !important; }
+    @media (orientation: landscape) and (max-height: 620px) {
+      .throne-title-content { padding-top: 15px; padding-bottom: 15px; }
+      .court-screen.throne-title h1.throne-wordmark { width: min(100%,240px); margin-bottom: 9px; }
+      .court-screen .throne-actions { gap: 9px; }
+      .court-screen .throne-actions button { min-height: 47px; font-size: 18px; }
+      .throne-utilities { margin-top: 13px; padding-top: 13px; gap: 6px; }
+      .court-screen .throne-utilities button, .court-screen .throne-utilities a { min-height: 43px; font-size: 9px; }
+    }
+    @media (max-width: 700px) and (min-height: 501px) {
+      .court-screen.throne-title { display: block; min-height: 100svh; }
+      .throne-scene { height: clamp(210px,34svh,300px); background-size: 180% auto; background-position: right 35%; }
+      .throne-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg,#21121f,transparent 30%),linear-gradient(90deg,#21121f66,transparent 22%); }
+      .throne-title-content { min-height: 0; margin-top: calc(clamp(210px,34svh,300px) - 24px); padding: 0 22px max(24px,env(safe-area-inset-bottom)); }
+      .throne-title-content::before { box-shadow: none; background: linear-gradient(0deg,#21121f 86%,transparent); }
+      .court-screen.throne-title h1.throne-wordmark { width: min(68vw,260px); margin-bottom: 8px; }
+      .court-screen .throne-actions { max-width: 430px; gap: 10px; }
+      .court-screen .throne-actions button { min-height: 52px; font-size: 19px; }
+      .throne-utilities { max-width: 430px; gap: 7px; margin-top: 19px; padding-top: 18px; }
+      .court-screen .throne-utilities button, .court-screen .throne-utilities a { font-size: 10px; min-height: 46px; padding: 9px 4px; }
+    }
+    @media (max-width: 540px) {
+      .court-screen .panel { padding: 22px 18px 20px; }
+      .court-screen .throne-pause h1, .court-screen #endScreen h1 { font-size: 32px; }
+    }
+    @media (max-height: 500px) {
+      .court-screen.throne-title h1.throne-wordmark { width: min(100%,200px); }
+      .court-screen .throne-actions { gap: 8px; }
+      .court-screen .throne-actions button { min-height: 44px; font-size: 16px; }
+    }
+    #fps { position: fixed; right: 6px; bottom: 2px; font-size: 10px; color: #7fbf6a; z-index: 3; pointer-events: none; opacity: .7; }
+    #roomBar button[hidden], #gateChip[hidden] { display: none !important; }
+  #roomBar button small { font-size: 8px; white-space: nowrap; }
+    #lvSelect .panel{max-width:360px;width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow-y:auto;box-sizing:border-box}
+    .court-screen #lvGrid.lv-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0;width:100%;box-sizing:border-box}
+    .court-screen #lvGrid.lv-grid button{width:auto!important;min-width:0!important;box-sizing:border-box;margin:0!important;display:block!important;min-height:60px;padding:6px 8px!important;font-size:11px!important;line-height:1.25;text-align:left;border:1px solid #b8913f;background:linear-gradient(#2a1414,#140808)!important;color:#f2d79a;border-radius:6px;overflow:hidden}
+    .court-screen #lvGrid button b{display:block;font-size:13px;color:#ffd76a;margin-bottom:2px}
+    #godChip.god-chip{background:linear-gradient(#ffe48a,#b8862a)!important;color:#2a1600!important;font-weight:800}
+</style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+  <div id="overlay"></div>
+  <div class="hud-top" id="hudTop">
+    <div class="chip gold" id="goldChip">🪙 0 / 300</div>
+    <div class="chip" id="monChip">👹 0 / 0</div>
+    <div class="chip heart" id="heartChip">♥ 100%</div>
+    <div class="chip lv-chip" id="lvChip">LV 1</div><div class="chip god-chip" id="godChip" hidden>GOD</div>
+    <div class="chip lv-chip" id="gateChip" hidden>⛩ 1/1</div>
+    <div class="chip mana" id="manaChip" hidden>✦ 0</div>
+    <div class="chip wave" id="waveChip">⚔ 3:00</div>
+    <div class="tools">
+      <button class="mini" id="wallsBtn" title="Lower Walls / Top-Down">🧱</button><button class="mini" id="rotL">⟲</button><button class="mini" id="rotR">⟳</button>
+      <button class="mini" id="zoomOut">−</button><button class="mini" id="zoomIn">+</button>
+      <button class="mini" id="menuBtn">☰</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div class="hud-bottom">
+    <div class="bar rooms" id="roomBar" style="display:none">
+      <button data-room="den">DEN<small>40g · 2×2→Goblin</small></button>
+      <button data-room="train">TRAIN<small>75g · 2×2→Wisp</small></button>
+      <button data-room="library" hidden>LIBRARY<small>60g · 3×3→Warlock</small></button>
+      <button data-room="shrine" hidden>SHRINE<small>90g · Heal &amp; Mood</small></button>
+      <button data-room="hatchery">HATCHERY<small>55g · Food · 3×3→Lizard L3</small></button>
+      <button data-room="vault">VAULT<small>35g</small></button>
+      <button data-room="sell">SELL<small>½ back</small></button>
+      <button data-room="nib" id="nibBtn">NIB<small id="nibCost">150g</small></button>
+      <button data-room="back">BACK</button>
+    </div>
+    <div class="bar" id="mainBar">
+      <button id="nextWave" class="wavebtn">NEXT<br>WAVE</button>
+      <button data-mode="dig">⛏ DIG</button>
+      <button data-mode="rooms">🏠 ROOMS</button>
+      <button data-mode="hand">✋ HAND</button>
+      <button data-mode="slap">🖐 SLAP</button>
+      <button data-mode="heal" id="healBtn" hidden>✦ HEAL</button>
+    </div>
+  </div>
+  <div id="fps"></div>
+
+  <div class="court-screen throne-title" id="title">
+    <div class="throne-scene" aria-hidden="true"></div>
+    <div class="throne-title-content">
+      <h1 id="throneTitle" class="gameTitle throne-wordmark"><span class="court-sr-only">LORD OF HELL — a pocket dungeon</span></h1>
+      <nav class="throne-actions" aria-label="Main menu">
+        <button type="button" id="continueBtn" hidden>CONTINUE</button>
+        <button type="button" id="newBtn">NEW GAME</button>
+        <button type="button" id="lvSelBtn">LEVEL SELECT</button>
+      </nav>
+      <div class="throne-utilities">
+        <button type="button" id="titleSoundBtn">SOUND: ON</button>
+        <a href="./index.html">3D SHOWCASE</a>
+      </div>
+      <div id="bootStatus" role="status">Loading 3D engine…</div>
+    </div>
+  </div>
+  <div class="overlay-screen court-screen dim hidden" id="endScreen">
+    <div class="panel">
+      <div class="court-panel-heading">
+        <svg class="court-crest" viewBox="0 0 48 32" aria-hidden="true"><path d="M4 7 14 14 24 2 34 14 44 7 39 26H9Z"/><path d="M10 30H38"/></svg>
+        <h1 id="endTitle">VICTORY</h1>
+        <p class="sub" id="endSub">the hero gate crumbles</p>
+      </div>
+      <p id="endText"></p>
+      <button type="button" id="nextLevelBtn" class="court-primary court-gold" hidden>NEXT LEVEL</button>
+      <button type="button" id="againBtn" class="court-primary">NEW GAME</button>
+      <button type="button" id="newCampBtn" class="court-secondary" hidden>NEW GAME</button>
+      <button type="button" id="endTitleBtn" class="court-secondary">MAIN MENU</button>
+    </div>
+  </div>
+  <div class="overlay-screen court-screen dim hidden" id="menu">
+    <div class="panel throne-pause" aria-labelledby="pauseTitle">
+      <div class="court-panel-heading">
+        <svg class="court-crest" viewBox="0 0 48 32" aria-hidden="true"><path d="M4 7 14 14 24 2 34 14 44 7 39 26H9Z"/><path d="M10 30H38"/></svg>
+        <h1 id="pauseTitle">PAUSED</h1>
+        <p class="sub" id="pauseSub">Level 1 · First Hold</p>
+      </div>
+      <div class="court-summary" aria-label="Dungeon summary">
+        <div><small>GOLD</small><b id="pauseGold">0</b></div>
+        <div><small>CREATURES</small><b id="pauseMons">0</b></div>
+        <div><small>WAVE</small><b id="pauseWave">1/3</b></div>
+        <div><small>HEART</small><b id="pauseHeart">100%</b></div>
+      </div>
+      <button type="button" id="resumeBtn" class="court-primary">RESUME</button>
+      <div class="court-rule" aria-hidden="true"><span>◆</span></div>
+      <div class="court-settings">
+        <button type="button" id="muteBtn">SOUND: ON</button>
+        <button type="button" id="pauseWallsBtn">LOWERED WALLS</button>
+        <button type="button" id="saveBtn">SAVE NOW</button>
+        <button type="button" id="pauseLvBtn">LEVEL SELECT</button>
+        <button type="button" id="pauseGodBtn">GOD MODE: OFF</button>
+      </div>
+      <div class="court-pair">
+        <button type="button" id="menuTitleBtn" class="court-secondary">MAIN MENU</button>
+        <a href="./index.html" class="court-btn court-secondary">3D SHOWCASE</a>
+      </div>
+      <button type="button" id="menuNewBtn" class="court-danger">NEW GAME</button>
+    </div>
+  </div>
+  <div class="overlay-screen court-screen dim hidden" id="lvSelect">
+    <div class="panel">
+      <div class="court-panel-heading"><h1>LEVEL SELECT</h1><p class="sub">3-Level Demo · Pick a realm</p></div>
+      <div class="lv-grid" id="lvGrid"></div>
+      <button type="button" id="lvGodBtn">GOD MODE: OFF</button>
+      <button type="button" id="lvBackBtn" class="court-secondary">BACK</button>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var st = document.getElementById('bootStatus');
+      function showErr(m){ if(st){ st.style.color='#ff7a7a'; st.textContent='Error: ' + m; } }
+      window.addEventListener('error', function(e){ showErr((e && e.message) || 'Script error'); });
+      window.addEventListener('unhandledrejection', function(e){ showErr((e && e.reason && (e.reason.message || String(e.reason))) || 'Load failed'); });
+      window.__lohReady = false;
+      window.__lohAutoStart = null;
+      var nb = document.getElementById('newBtn');
+      if (nb) nb.addEventListener('click', function(){
+        if (!window.__lohReady) { window.__lohAutoStart = 'new'; if(st){ st.style.color='#ffd98a'; st.textContent='Starting as soon as 3D engine finishes loading…'; } }
+      });
+      var cb = document.getElementById('continueBtn');
+      if (cb) cb.addEventListener('click', function(){
+        if (!window.__lohReady) { window.__lohAutoStart = 'continue'; if(st){ st.style.color='#ffd98a'; st.textContent='Loading saved dungeon…'; } }
+      });
+    })();
+  </script>
+  <script>window.LOH_DEMO = true;</script>
+  <script type="module" src="./src/game/play-main.js?v=36"></script>
+</body>
+</html>
