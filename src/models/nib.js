@@ -12,7 +12,7 @@ import * as SkeletonUtils from '../../vendor/SkeletonUtils.js';
 // Dig/Slap) and chest back holster socket (Carry Gold, two-handed Bag of Gold).
 // ============================================================================
 
-const GLB_URL = new URL('../../assets/models/nib-ps4.glb?v=44', import.meta.url).href;
+const GLB_URL = new URL('../../assets/models/nib-ps4.glb?v=46', import.meta.url).href;
 
 let _glbPromise = null;
 let _glbTemplate = null;
@@ -400,6 +400,7 @@ export function createModel() {
   let pickHolstered = false;
 
   // Sculpted tied Bag of Gold held with BOTH hands during Carry Gold
+  // (re-parented to bones.chest inside mountGlb so it stays locked between both hands!)
   const goldBag = buildGoldBag(props);
   goldBag.position.set(0.0, 0.31, 0.25);
   goldBag.visible = false;
@@ -447,25 +448,32 @@ export function createModel() {
     });
 
     // 1) Hand socket on forearmR: grip centered right inside Nib's right fist!
-    //    Local rotation (+0.16 rad pitch forward) => handle ~81 deg above horizontal,
-    //    leaning ~9 deg forward (+Z), curved iron pick blade in Y-Z swing plane pointing +Z!
+    //    Local rotation (+0.16 rad pitch forward, +0.08 rad outward roll) => handle ~81 deg
+    //    above horizontal, leaning ~9 deg forward (+Z), slightly canted outward away from ear!
     handSocket = new THREE.Group();
     handSocket.name = 'pickaxeHandSocket';
     handSocket.position.set(0.022, 0.032, 0.048);
-    handSocket.rotation.set(0.16, 0.0, -0.05);
+    handSocket.rotation.set(0.16, 0.0, 0.08);
     if (bones.forearmR) bones.forearmR.add(handSocket);
     else rig.add(handSocket);
 
-    // 2) Back holster socket on chest: slung diagonally across the back of his leather vest!
-    //    rotation.order = 'ZXY' with Y = +PI/2 puts the curved iron blade flat parallel to his back,
-    //    and Z = +0.58 tilts the handle diagonally from lower-left up to upper-right shoulder.
+    // 2) Back holster socket on chest: slung tightly & diagonally across his lower/mid leather vest!
+    //    Pulled close in +Z (-0.118) with lower Y (-0.14) and steeper diagonal Z (+0.96) so the
+    //    iron blade hugs his back cleanly with zero floating gap and clears well below his right ear.
     backSocket = new THREE.Group();
     backSocket.name = 'pickaxeBackSocket';
-    backSocket.position.set(0.03, -0.07, -0.165);
+    backSocket.position.set(0.112, -0.184, -0.136);
     backSocket.rotation.order = 'ZXY';
-    backSocket.rotation.set(0.10, Math.PI * 0.5, 0.58);
+    backSocket.rotation.set(0.05, Math.PI * 0.5, 1.12);
     if (bones.chest) bones.chest.add(backSocket);
     else rig.add(backSocket);
+
+    // 3) Parent goldBag to chest so it moves naturally with torso lean & bounce between both hands
+    if (bones.chest) {
+      bones.chest.add(goldBag);
+      goldBag.position.set(0.0, -0.185, 0.225);
+      goldBag.scale.set(1.04, 1.0, 1.02);
+    }
 
     handSocket.add(pickaxe);
     pickHolstered = false;
@@ -522,14 +530,17 @@ export function createModel() {
 
       tgt.upperArmL.x =  s * 0.52;
       tgt.forearmL.x  = -0.18 - Math.max(0, -s) * 0.25;
-      tgt.upperArmR.x = -s * 0.28;
+      tgt.shoulderR.z =  0.15; // outward clearance from right ear
+      tgt.shoulderR.y = -0.14;
+      tgt.upperArmR.x = -s * 0.24;
+      tgt.upperArmR.z =  0.22;
       tgt.forearmR.x  =  s * 0.08;
 
       tgt.tail1.y = -s * 0.26;
       tgt.tail1.x =  0.08 + Math.abs(s) * 0.08;
       tgt.tail2.y = -Math.sin(p - 0.65) * 0.36;
     } else if (mode === 'work') {
-      // Rhythmic pickaxe mining chop: overhead wind-up -> crisp forward-down strike!
+      // Rhythmic pickaxe mining chop: outward-cleared overhead wind-up -> crisp forward-down strike!
       const cyc = (t * 1.9) % 1;
 
       tgt.thighL.z =  0.09;
@@ -550,10 +561,12 @@ export function createModel() {
         tgt.head.x  = -0.08 * u;
         tgt.head.y  =  0.18 * u;
 
-        tgt.shoulderR.y = -0.14 * u;
-        tgt.upperArmR.x = -0.82 * u; // swings pickaxe up overhead
-        tgt.upperArmR.z = -0.08 * u;
-        tgt.forearmR.x  = -0.18 * u;
+        // Positive Z on right arm tilts +Y pickaxe OUTWARD (-X), clearing right ear cleanly!
+        tgt.shoulderR.y = -0.28 * u;
+        tgt.shoulderR.z =  0.10 + 0.26 * u;
+        tgt.upperArmR.x = -0.78 * u; // swings pickaxe up overhead outside ear plane
+        tgt.upperArmR.z =  0.14 + 0.34 * u;
+        tgt.forearmR.x  = -0.16 * u;
 
         tgt.upperArmL.x =  0.24 * u;
         tgt.upperArmL.z =  0.22 * u;
@@ -574,10 +587,11 @@ export function createModel() {
         tgt.head.x  = -0.08 + snap * 0.16;
         tgt.head.y  =  0.18 - snap * 0.24;
 
-        tgt.shoulderR.y = -0.14 + snap * 0.28;
-        tgt.upperArmR.x = -0.82 + snap * 1.62; // sharp forward-down chop to +0.80!
-        tgt.upperArmR.z = -0.08 + snap * 0.14;
-        tgt.forearmR.x  = -0.18 + snap * 0.46; // wrist snaps pick tip cleanly forward-down
+        tgt.shoulderR.y = -0.28 + snap * 0.38;
+        tgt.shoulderR.z =  0.36 - snap * 0.24;
+        tgt.upperArmR.x = -0.78 + snap * 1.58; // sharp forward-down chop to +0.80!
+        tgt.upperArmR.z =  0.48 - snap * 0.34;
+        tgt.forearmR.x  = -0.16 + snap * 0.44; // wrist snaps pick tip cleanly forward-down
 
         tgt.upperArmL.x =  0.24 - snap * 0.46;
         tgt.upperArmL.z =  0.22 - snap * 0.10;
@@ -598,9 +612,10 @@ export function createModel() {
         tgt.head.x  =  0.08 * rem;
         tgt.head.y  = -0.06 * rem;
 
-        tgt.shoulderR.y =  0.14 * rem;
+        tgt.shoulderR.y =  0.10 * rem;
+        tgt.shoulderR.z =  0.10 + 0.02 * rem;
         tgt.upperArmR.x =  0.80 * rem;
-        tgt.upperArmR.z =  0.06 * rem;
+        tgt.upperArmR.z =  0.14;
         tgt.forearmR.x  =  0.28 * rem;
 
         tgt.upperArmL.x = -0.22 * rem;
@@ -612,7 +627,7 @@ export function createModel() {
       }
       tgt.tail2.y = tgt.tail1.y * 1.25;
     } else if (mode === 'carry') {
-      // Pickaxe holstered on back; BOTH hands reach forward to carry the bulging Bag of Gold!
+      // Pickaxe holstered on back; BOTH hands hug the bulging Bag of Gold tightly (0 air gap)!
       const p = t * 6.4;
       const s = Math.sin(p);
       const c = Math.cos(p);
@@ -633,24 +648,30 @@ export function createModel() {
       tgt.head.x  =  0.08;
       tgt.head.y  =  s * 0.05;
 
-      // BOTH arms wrap cleanly around the sides of the Bag of Gold!
-      tgt.shoulderL.y =  0.26;
-      tgt.upperArmL.x = -0.58 + s * 0.04;
-      tgt.upperArmL.z = -0.34;
-      tgt.forearmL.x  = -0.28;
-      tgt.forearmL.y  = -0.30;
+      // Left arm (viewer's right): swing forward (-X) & pull firmly INWARD (-Z, -Y) onto sack!
+      tgt.shoulderL.y = -0.26;
+      tgt.upperArmL.x = -0.68 + s * 0.04;
+      tgt.upperArmL.z = -0.46;
+      tgt.forearmL.x  = -0.32;
+      tgt.forearmL.y  = -0.38;
 
-      tgt.shoulderR.y = -0.26;
-      tgt.upperArmR.x =  0.56 - s * 0.04; // lowers right arm snugly onto right side of the bag
-      tgt.upperArmR.z =  0.16;
-      tgt.forearmR.x  =  0.18;
-      tgt.forearmR.y  =  0.24;
+      // Right arm (viewer's left): rotate INWARD (+Y) & lower (+X) so fist cups right belly of sack!
+      tgt.shoulderR.y =  0.34;
+      tgt.upperArmR.x =  0.72 - s * 0.04;
+      tgt.upperArmR.z = -0.14;
+      tgt.forearmR.x  =  0.14;
+      tgt.forearmR.y  =  0.26;
 
       tgt.tail1.y = -s * 0.24;
       tgt.tail2.y = -Math.sin(p - 0.6) * 0.34;
 
-      goldBag.position.set(0.0 + s * 0.016, 0.31 + Math.abs(s) * 0.020, 0.245);
-      goldBag.rotation.set(-0.08 + Math.cos(p * 2) * 0.04, s * 0.07, -s * 0.08);
+      if (bones && bones.chest) {
+        goldBag.position.set(0.0, -0.185 + Math.abs(s) * 0.008, 0.225);
+        goldBag.rotation.set(0.06 + Math.cos(p * 2) * 0.03, s * 0.04, -s * 0.05);
+      } else {
+        goldBag.position.set(0.0 + s * 0.016, 0.31 + Math.abs(s) * 0.020, 0.245);
+        goldBag.rotation.set(-0.08 + Math.cos(p * 2) * 0.04, s * 0.07, -s * 0.08);
+      }
     } else if (mode === 'slap') {
       const cyc = (t * 1.55) % 1;
       if (cyc < 0.22) {
@@ -662,8 +683,11 @@ export function createModel() {
         tgt.head.y  =  0.42 * u;
         tgt.upperArmL.z =  0.72 * u;
         tgt.upperArmL.x = -0.35 * u;
-        tgt.upperArmR.z = -0.58 * u;
-        tgt.upperArmR.x = -0.45 * u;
+        // Abduct right arm OUTWARD (+Z) & slightly down (+X) so pickaxe clears ear & cheek!
+        tgt.shoulderR.z =  0.10 + 0.26 * u;
+        tgt.shoulderR.y = -0.22 * u;
+        tgt.upperArmR.z =  0.14 + 0.44 * u;
+        tgt.upperArmR.x =  0.24 * u;
         tgt.thighL.x = -0.24 * u;
         tgt.shinL.x  =  0.32 * u;
         tgt.tail1.x  =  0.38 * u;
@@ -676,7 +700,8 @@ export function createModel() {
         tgt.head.y  = wob * 0.36;
         tgt.head.z  = -wob * 0.16;
         tgt.upperArmL.z = 0.45 * decay;
-        tgt.upperArmR.z = -0.35 * decay;
+        tgt.shoulderR.z = 0.10 + 0.14 * decay;
+        tgt.upperArmR.z = 0.14 + 0.28 * decay;
         tgt.thighL.x =  wob * 0.32;
         tgt.thighR.x = -wob * 0.32;
         tgt.shinL.x  = Math.abs(wob) * 0.28;
@@ -704,6 +729,9 @@ export function createModel() {
       tgt.upperArmL.z = 0.04 + b * 0.025;
       tgt.upperArmL.x = sway * 0.03;
       tgt.forearmL.x  = -0.06;
+      tgt.shoulderR.z = 0.10; // comfortable ear breathing room at rest
+      tgt.shoulderR.y = -0.06;
+      tgt.upperArmR.z = 0.12;
       tgt.upperArmR.x = -b * 0.03;
 
       tgt.tail1.y = Math.sin(t * 2.0) * 0.16;
@@ -742,5 +770,5 @@ export function createModel() {
     }
   }
 
-  return { group, animate, setCarrying, isGlb: true, getBones: () => bones, getPickaxe: () => pickaxe };
+  return { group, animate, setCarrying, isGlb: true, getBones: () => bones, getPickaxe: () => pickaxe, getGoldBag: () => goldBag, getBackSocket: () => backSocket };
 }

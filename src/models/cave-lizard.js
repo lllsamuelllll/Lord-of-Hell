@@ -25,7 +25,7 @@ function halo(parent, color, size, opacity, x, y, z) {
   parent.add(h);
   return h;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=44';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=46';
 
 // Option 2 — Cave Lizard, "Agile Dungeon Reptile". Hero sculpt pass.
 // Compact, stocky, hunched quadruped with a chunky armored head, big slit-pupil
