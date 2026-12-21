@@ -50,20 +50,20 @@ export const LEVELS = [
   },
   {
     level: 3, name: 'The Iron Chokepoints', sub: 'Bedrock ribs, Dark Shrine, and twin fortified Hero Portals.',
-    gold: 220, gateHp: 420, firstRaid: 180, raidGap: 150,
+    gold: 380, gateHp: 420, firstRaid: 270, raidGap: 170,
     heart: { x: 11, z: 13 }, portal: { x: 11, z: 9 }, gate: { x: 3, z: 5 }, gates: [{ x: 3, z: 5 }, { x: 20, z: 19 }],
     dugRects: [[3, 8, 5, 10], [15, 18, 18, 19], [18, 15, 19, 18]],
     bedrockRects: [[6, 3, 7, 8], [6, 11, 7, 15], [15, 13, 17, 15], [14, 18, 14, 21], [15, 4, 16, 8], [17, 8, 20, 8]],
     veins: [[8, 12], [8, 13], [14, 12], [14, 13], [18, 5], [19, 5], [18, 6], [19, 6], [20, 6], [9, 6], [10, 6], [4, 16], [5, 16], [11, 18], [12, 18]],
     waves: [
+      ['scout', 'scout'],
+      ['scout', 'knight'],
       ['scout', 'scout', 'knight'],
       ['knight', 'knight', 'scout'],
-      ['knight', 'knight', 'knight'],
       ['marshal', 'knight', 'scout'],
       ['marshal', 'knight', 'knight'],
-      ['marshal', 'marshal', 'knight'],
     ],
-    heroLevels: [2, 2, 2, 3, 3, 4],
+    heroLevels: [1, 1, 2, 2, 3, 3],
   },
   {
     level: 4, name: 'Gilded Seam', sub: 'A rich gold vein seals the path to the gate.',
@@ -679,13 +679,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=33 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=34 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=33) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=34) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
