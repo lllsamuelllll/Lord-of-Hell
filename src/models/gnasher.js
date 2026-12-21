@@ -25,7 +25,7 @@ function halo(parent, color, size, opacity, x, y, z) {
   parent.add(h);
   return h;
 }
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=42';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=43';
 
 // Gnasher — Lv 3 Heavy Bruiser (size reference on the Level 1 starter sheet).
 // Sculpted low-poly hero build: chunky crimson-orange blocky brute, big square

@@ -1,4 +1,4 @@
-// ?v=42 Lord of Hell SFX engine — zero-asset Web Audio synthesis.
+// ?v=43 Lord of Hell SFX engine — zero-asset Web Audio synthesis.
 const MUTE_KEY = 'lord-of-hell-muted';
 let ctx = null, master = null, comp = null, noiseBuf = null;
 let muted = false;
