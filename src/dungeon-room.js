@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { createChamferedBoxGeometry } from './voxel-kit.js?v=37';
-import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom, createBuildScaffold } from './models/rooms.js?v=37';
-import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=37';
+import { createChamferedBoxGeometry } from './voxel-kit.js?v=38';
+import { createDenRoom, createHatcheryRoom, createTrainingRoom, createVaultRoom, createBuildScaffold } from './models/rooms.js?v=38';
+import { M as LM, createDungeonHeart, createCreaturePortal, createLavaRock, createGoldVeinRock, createBrazier, createWallTorch, makeFlame } from './models/landmarks.js?v=38';
 
 export const TILE_SIZE = 1.6;
 export const GRID_SIZE = 7; // 7x7 dungeon room
@@ -247,7 +247,7 @@ export function buildDungeonRoom() {
 
   // 5. (v14) old small gold pile replaced by the furnished Vault in the back-right corner
 
-  // 6. Batch 2 (?v=37): upgraded dungeon landmarks & terrain in the room
+  // 6. Batch 2 (?v=38): upgraded dungeon landmarks & terrain in the room
   const animated = [];
   // Dungeon Heart — back-left corner
   const heart = createDungeonHeart();
@@ -287,7 +287,7 @@ export function buildDungeonRoom() {
     animated.push(wt.userData.update);
   }
 
-  // 7. Batch 3 (?v=37): furnished rooms in the corners + construction scaffold.
+  // 7. Batch 3 (?v=38): furnished rooms in the corners + construction scaffold.
   // Kept along the edges so the centre floor stays clear for the 7 monsters.
   const obstacles = [];
   const placeRoom = (r, x, z, ry, sc, spots) => {

@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=37';
-import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=37';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=38';
+import { glowSprite, uprightFrame, closedFist } from './hero-common.js?v=38';
 
 // Enemy Hero — Marshal: towering boss commander, dark steel + gold, warhammer held upright at his right side.
 // Convention: faces +Z, +Y up, feet at y = 0. Right hand at -X, left hand at +X.
@@ -134,7 +134,7 @@ export function createModel() {
   const L = makeArm(1);
   const rightArm = R.pivot, leftArm = L.pivot;
 
-  // ?v=37 pose: warhammer held upright in the RIGHT armoured fist at his right side,
+  // ?v=38 pose: warhammer held upright in the RIGHT armoured fist at his right side,
   // tilted ~10 deg outward so the head sits clear beside the right pauldron; face,
   // greathelm and glowing chest emblem stay fully visible. Left arm hangs at his side.
   const RX = -0.12;          // right arm nearly down, slightly forward

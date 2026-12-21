@@ -691,13 +691,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=37 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=38 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=37) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=38) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
@@ -718,23 +718,41 @@ export class Sim {
     this.emit('recruit', { kind });
   }
 
-  nearestEnemy(u, range) {
+  nearestEnemy(u, range, requireLOS = false) {
     let best = null, bd = range;
     for (const o of this.units) {
       if (o.dead || o.held || o.team === u.team) continue;
       const d = Math.hypot(o.x - u.x, o.z - u.z);
-      if (d < bd) { bd = d; best = o; }
+      if (d < bd && (!requireLOS || this.hasLOS(u.x, u.z, o.x, o.z))) { bd = d; best = o; }
     }
     return best;
   }
-  losClear(ax, az, bx, bz) {
-    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) * 4);
-    for (let s = 1; s < steps; s++) { const x = ax + (bx - ax) * s / steps, z = az + (bz - az) * s / steps; if (this.isSolidTile(Math.floor(x), Math.floor(z))) return false; }
+  hasLOS(x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1e-4) return true;
+    const steps = Math.max(2, Math.ceil(dist * 5));
+    const txEnd = Math.floor(x1), tzEnd = Math.floor(z1);
+    let prevX = Math.floor(x0), prevZ = Math.floor(z0);
+    for (let s = 1; s <= steps; s++) {
+      const x = x0 + dx * s / steps;
+      const z = z0 + dz * s / steps;
+      const cx = Math.floor(x), cz = Math.floor(z);
+      if (cx !== prevX && cz !== prevZ) {
+        if (this.isSolidTile(prevX, cz) && this.isSolidTile(cx, prevZ)) return false;
+      }
+      if (s < steps && !(cx === txEnd && cz === tzEnd)) {
+        if (this.isSolidTile(cx, cz)) return false;
+      }
+      prevX = cx; prevZ = cz;
+    }
     return true;
   }
+  losClear(ax, az, bx, bz) { return this.hasLOS(ax, az, bx, bz); }
   attackRange(u) { return KINDS[u.kind].ranged ? 3.2 : 0.62; }
   doAttack(u, target) {
     const K = KINDS[u.kind];
+    if (K.ranged && !this.hasLOS(u.x, u.z, target.x, target.z)) return;
     u.face = Math.atan2(target.x - u.x, target.z - u.z);
     u.state = 'fight';
     if (u.cd > 0) return;
@@ -811,20 +829,32 @@ export class Sim {
       if (u.hp < u.maxHp * 0.4) u.mood = Math.max(0, u.mood - dt * 0.35);
       this.checkMoodWarn(u);
     }
-    const foe = this.nearestEnemy(u, KINDS[u.kind].ranged ? 4.5 : 3.5);
-    if (foe && this.losClear(u.x, u.z, foe.x, foe.z)) {
-      if (u.state === 'sleep') this.wake(u);
-      u.slot = null; u.purpose = null;
+    const detectRange = KINDS[u.kind].ranged ? 4.5 : 3.5;
+    const foe = this.nearestEnemy(u, detectRange, true) || this.nearestEnemy(u, detectRange, false);
+    if (foe) {
+      const los = this.hasLOS(u.x, u.z, foe.x, foe.z);
       const d = Math.hypot(foe.x - u.x, foe.z - u.z);
-      if (d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) this.doAttack(u, foe);
-      else this.stepToward(u, foe.x, foe.z, dt);
-      return;
+      if (los) {
+        if (u.state === 'sleep') this.wake(u);
+        u.slot = null; u.purpose = null;
+        if (d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) this.doAttack(u, foe);
+        else this.stepToward(u, foe.x, foe.z, dt);
+        return;
+      }
+      const p = this.findPath(u.x, u.z, foe.x, foe.z, false);
+      if (p && p.length <= 10) {
+        if (u.state === 'sleep') this.wake(u);
+        u.slot = null; u.purpose = null;
+        this.stepToward(u, foe.x, foe.z, dt);
+        return;
+      }
     }
-    // attack the hero gate when standing next to it
+    // attack the hero gate when in range with clear line of sight
+    const gateRange = Math.max(1.9, this.attackRange(u));
     for (const g of this.gates) {
       if (g.dead) continue;
       const gd = Math.hypot(g.x + 0.5 - u.x, g.z + 0.5 - u.z);
-      if (gd < 1.9 && this.losClear(u.x, u.z, g.x + 0.5, g.z + 0.5)) { this.doAttack(u, { isGate: true, gate: g, x: g.x + 0.5, z: g.z + 0.5 }); return; }
+      if (gd < gateRange && this.hasLOS(u.x, u.z, g.x + 0.5, g.z + 0.5)) { this.doAttack(u, { isGate: true, gate: g, x: g.x + 0.5, z: g.z + 0.5 }); return; }
     }
     if (u.state === 'sleep') {
       u.tired = Math.max(0, u.tired - dt * 0.05);
@@ -847,7 +877,10 @@ export class Sim {
     }
     if (u.state === 'train') {
       const d = this.dummies().find((q) => q.tile === u.slot?.dummy);
-      if (!d) { u.state = 'idle'; u.slot = null; return; }
+      const tx = Math.floor(u.x), tz = Math.floor(u.z);
+      if (!d || !this.isTrainTile(tx, tz) || !this.hasLOS(u.x, u.z, d.x, d.z)) {
+        u.state = 'idle'; u.slot = null; u.purpose = null; return;
+      }
       u.face = Math.atan2(d.x - u.x, d.z - u.z);
       if (u.cd <= 0) {
         u.cd = KINDS[u.kind].ranged ? RANGED_INTERVAL : MELEE_INTERVAL;
@@ -930,23 +963,61 @@ export class Sim {
     else if (p === 'study') { u.state = 'study'; u.timer = 14 + Math.random() * 6; u.attackAnim = 0; }
     else if (p === 'shrine') { u.state = 'shrine'; u.timer = 14 + Math.random() * 6; u.attackAnim = 0; }
     else if (p === 'train' && u.slot) {
-      if (this.walkable(Math.floor(u.slot.x), Math.floor(u.slot.z))) { u.x = u.slot.x; u.z = u.slot.z; }
-      u.state = 'train'; u.timer = 25 + Math.random() * 15;
+      const d = this.dummies().find((q) => q.tile === u.slot.dummy);
+      const tx = Math.floor(u.slot.x), tz = Math.floor(u.slot.z);
+      if (d && this.isTrainTile(tx, tz) && this.hasLOS(u.slot.x, u.slot.z, d.x, d.z)) {
+        u.x = u.slot.x; u.z = u.slot.z;
+        u.state = 'train'; u.timer = 25 + Math.random() * 15;
+      } else {
+        u.state = 'idle'; u.slot = null; u.purpose = null;
+      }
     } else { u.state = 'idle'; u.purpose = null; }
+  }
+  isTrainTile(tx, tz) {
+    return inb(tx, tz) && this.walkable(tx, tz) && this.room[idx(tx, tz)] === 'train' && !!this.built[idx(tx, tz)];
   }
   findTrainSpot(u) {
     const ds = this.dummies();
     const ranged = KINDS[u.kind].ranged;
+    const dirs = [
+      [0, -1], [1, 0], [0, 1], [-1, 0],
+      [-0.7071, -0.7071], [0.7071, -0.7071], [0.7071, 0.7071], [-0.7071, 0.7071],
+    ];
+    const dists = ranged ? [2.1, 1.65, 1.25, 0.85] : [1.15, 0.85];
+    const spotTaken = (dummyTile, sx, sz) => this.units.some((o) =>
+      o !== u && !o.dead && o.slot && o.slot.dummy === dummyTile &&
+      (o.state === 'train' || o.purpose === 'train') &&
+      Math.hypot(o.slot.x - sx, o.slot.z - sz) < 0.55
+    );
     for (const d of ds) {
-      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-      for (let k = 0; k < 4; k++) {
-        const [dx, dz] = dirs[k];
-        const dist = ranged ? 2.3 : 1.15;
-        const sx = d.x + dx * dist, sz = d.z + dz * dist;
-        if (!this.walkable(Math.floor(sx), Math.floor(sz))) continue;
-        const taken = this.units.some((o) => o !== u && !o.dead && o.slot && o.slot.dummy === d.tile && o.slot.dir === k && (o.state === 'train' || o.purpose === 'train'));
-        if (!taken) return { x: sx, z: sz, dummy: d.tile, dir: k, ranged };
+      for (const dist of dists) {
+        for (let k = 0; k < dirs.length; k++) {
+          const [dx, dz] = dirs[k];
+          const sx = d.x + dx * dist, sz = d.z + dz * dist;
+          const tx = Math.floor(sx), tz = Math.floor(sz);
+          if (!this.isTrainTile(tx, tz)) continue;
+          if (!this.hasLOS(sx, sz, d.x, d.z)) continue;
+          if (spotTaken(d.tile, sx, sz)) continue;
+          if (!this.findPath(u.x, u.z, tx, tz, false)) continue;
+          return { x: sx, z: sz, dummy: d.tile, dir: k, ranged };
+        }
       }
+    }
+    for (const d of ds) {
+      const tiles = this.roomTiles('train');
+      let best = null, bestScore = -1e9;
+      for (const ti of tiles) {
+        const tx = ti % N, tz = Math.floor(ti / N);
+        const sx = tx + 0.5, sz = tz + 0.5;
+        const dist = Math.hypot(sx - d.x, sz - d.z);
+        if (dist < 0.35 || dist > (ranged ? 2.8 : 1.5)) continue;
+        if (!this.hasLOS(sx, sz, d.x, d.z)) continue;
+        if (spotTaken(d.tile, sx, sz)) continue;
+        if (!this.findPath(u.x, u.z, tx, tz, false)) continue;
+        const score = ranged ? dist : -dist;
+        if (score > bestScore) { bestScore = score; best = { x: sx, z: sz, dummy: d.tile, dir: -1, ranged }; }
+      }
+      if (best) return best;
     }
     return null;
   }
@@ -1150,15 +1221,17 @@ export class Sim {
 
   // ---------------- heroes
   updateHero(u, dt) {
-    const foe = this.nearestEnemy(u, 4.0);
-    if (foe && this.losClear(u.x, u.z, foe.x, foe.z)) {
+    const foe = this.nearestEnemy(u, 4.0, true) || this.nearestEnemy(u, 4.0, false);
+    if (foe) {
+      const los = this.hasLOS(u.x, u.z, foe.x, foe.z);
       const d = Math.hypot(foe.x - u.x, foe.z - u.z);
-      if (d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) this.doAttack(u, foe);
-      else this.stepToward(u, foe.x, foe.z, dt);
-      return;
+      if (los && d <= this.attackRange(u) + KINDS[foe.kind].radius + 0.1) { this.doAttack(u, foe); return; }
+      if (los) { this.stepToward(u, foe.x, foe.z, dt); return; }
+      const p = this.findPath(u.x, u.z, foe.x, foe.z, false);
+      if (p && p.length <= 10) { this.stepToward(u, foe.x, foe.z, dt); return; }
     }
     const hd = Math.hypot(this.heart.x + 0.5 - u.x, this.heart.z + 0.5 - u.z);
-    if (hd < 2.4) { this.doAttack(u, { isHeart: true, x: this.heart.x + 0.5, z: this.heart.z + 0.5 }); return; }
+    if (hd < 2.4 && this.hasLOS(u.x, u.z, this.heart.x + 0.5, this.heart.z + 0.5)) { this.doAttack(u, { isHeart: true, x: this.heart.x + 0.5, z: this.heart.z + 0.5 }); return; }
     if (u.state === 'fight') u.state = 'idle';
     if (!u.path || (u.repath = (u.repath ?? 0) - dt) <= 0) {
       u.repath = 2.0;
