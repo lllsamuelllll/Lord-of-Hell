@@ -666,7 +666,7 @@ export class Sim {
     this.warned = false;
     if (reason === 'gate') {
       this.pop(G.x + 0.5, G.z + 0.5, 'DEFENDERS!', '#ff9a5a', 2.9);
-      this.emit('msg', { text: 'Hero Gate under attack! Wave ' + this.wave + ' deploys early to defend!' });
+      this.emit('sfx', { name: 'gateAlarm' }); this.emit('msg', { text: 'Hero Gate under attack! Wave ' + this.wave + ' deploys early to defend!' });
     }
     this.emit('wave', { wave: this.wave, count: comp.length, early: reason === 'gate' });
     return true;
@@ -691,13 +691,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=36 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=37 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=36) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=37) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
@@ -748,11 +748,11 @@ export class Sim {
     if (u.team === 'ally' && K.ranged && u.study) dmg += u.study;
     dmg = Math.max(1, Math.round(dmg));
     if (K.ranged) this.emit('bolt', { x: u.x, z: u.z, tx: target.x, tz: target.z, kind: u.kind });
-    if (target.isHeart) { this.heartHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ff6a6a', 2.6); return; }
+    if (target.isHeart) { if (!K.ranged) this.emit('sfx', { name: 'hit' }); this.heartHp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ff6a6a', 2.6); return; }
     if (target.isGate) {
       const g = target.gate || this.gate;
       if (g.dead) return;
-      g.hp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ffd27a', 2.6);
+      g.hp -= dmg; this.pop(target.x, target.z, '-' + dmg, '#ffd27a', 2.6); if (!K.ranged) this.emit('sfx', { name: 'hit' });
       if (g.hp <= 0) {
         g.hp = 0; g.dead = true;
         if (u.team === 'ally') this.gainXp(u, 50);
@@ -769,7 +769,7 @@ export class Sim {
       }
       return;
     }
-    target.hp -= dmg; target.hurt = 2.5;
+    target.hp -= dmg; target.hurt = 2.5; if (!K.ranged) this.emit('sfx', { name: 'hit' });
     this.pop(target.x, target.z, '-' + dmg, target.team === 'ally' ? '#ff7a7a' : '#ffe9a0', 1.3);
     if (target.hp <= 0) this.kill(target, u);
   }
@@ -1028,7 +1028,7 @@ export class Sim {
         const added = this.gold - before;
         if (added > 0) this.pop(u.x, u.z, '+' + added + 'g', '#ffd24a', 1.5);
         if (added < u.carry) { this.pop(u.x, u.z, 'Vault full!', '#ff9a5a', 2.0); this.goldPile[idx(Math.floor(u.x), Math.floor(u.z))] += u.carry - added; }
-        u.carry = 0; u.state = 'idle'; u.job = null; u.timer = 0.3;
+        this.emit('sfx', { name: 'gold' }); u.carry = 0; u.state = 'idle'; u.job = null; u.timer = 0.3;
       }
       return;
     }
@@ -1058,7 +1058,7 @@ export class Sim {
         this.work[i] += (this.godMode ? 8 : 1) * dt / (6 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (this.work[i] >= 1) {
           this.built[i] = 1; this.work[i] = 0; this.touch();
-          this.pop(j.x + 0.5, j.z + 0.5, ROOM_NAME[this.room[i]] + ' built', '#bff5c8');
+          this.pop(j.x + 0.5, j.z + 0.5, ROOM_NAME[this.room[i]] + ' built', '#bff5c8'); this.emit('sfx', { name: 'built' });
           this.assignBeds();
           u.state = 'idle'; u.job = null;
         }
@@ -1067,7 +1067,7 @@ export class Sim {
         this.work[i] += (this.godMode ? 8 : 1) * dt / (2.4 / TEMPO) * (u.slap > 0 ? 1.6 : 1);
         if (Math.random() < dt * 2.5) this.emit('chips', { x: j.x + 0.5, z: j.z + 0.5, gold: false });
         if (this.work[i] >= 1) {
-          this.reinforced[i] = 1; this.work[i] = 0; this.touch();
+          this.reinforced[i] = 1; this.work[i] = 0; this.touch(); this.emit('sfx', { name: 'reinforce' });
           this.pop(j.x + 0.5, j.z + 0.5, 'Reinforced!', '#c8d4e8', 1.6);
           u.state = 'idle'; u.job = null;
         }

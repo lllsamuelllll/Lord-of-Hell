@@ -1,9 +1,10 @@
 // Lord of Hell — playable game glue: input, HUD, title/save, sim <-> renderer.
-import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=36';
+import { Sim, SAVE_KEY, N, KINDS, ROOM_COST, LEVELS } from './sim.js?v=37';
 const IS_DEMO = !!window.LOH_DEMO;
 const MAX_LEVEL = IS_DEMO ? 3 : LEVELS.length;
 const ACTIVE_SAVE_KEY = IS_DEMO ? 'lord-of-hell-demo-v1' : SAVE_KEY;
-import { Renderer3D } from './render3d.js?v=36';
+import * as SFX from './sfx.js?v=37';
+import { Renderer3D } from './render3d.js?v=37';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('viewport');
@@ -21,26 +22,13 @@ let roomChoice = null;
 let held = null;
 let selectedId = -1;
 let paused = true;
-let muted = false;
+let muted = SFX.isMuted();
 const pops = [];
 let popId = 1;
 
 // ---------------------------------------------------------------- audio (tiny synthesized blips)
-let actx = null;
-function sfx(name) {
-  if (muted) return;
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume().catch(() => {});
-    const o = actx.createOscillator(), g = actx.createGain();
-    const f = { mark: 520, build: 300, slap: 160, wave: 110, heal: 660 }[name] || 400;
-    o.frequency.value = f; o.type = name === 'slap' ? 'square' : 'triangle';
-    g.gain.setValueAtTime(0.08, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.18);
-    o.connect(g).connect(actx.destination);
-    o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) {} };
-    o.start(); o.stop(actx.currentTime + 0.2);
-  } catch (e) {}
-}
+function sfx(name) { if (!muted) SFX.play(name); }
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) sfx('ui'); }, true);
 
 let msgTimer = 0;
 function msg(text) { const m = $('msg'); m.textContent = text; m.classList.add('show'); clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.remove('show'), 2600); }
@@ -52,12 +40,13 @@ function bindSim(s) {
   held = null; selectedId = -1;
   s.on((type, d) => {
     if (type === 'pop') pops.push({ id: popId++, ...d, age: 0, life: 1.4 });
-    else if (type === 'msg') msg(d.text);
+    else if (type === 'msg') { msg(d.text); if (/Not enough|Only |can only|already has|unlocks on|Need |recharging|No free|Drop onto/.test(d.text)) sfx('error'); }
     else if (type === 'sfx') sfx(d.name);
-    else if (type === 'wave') { banner('⚔ WAVE ' + d.wave + ' / ' + s.totalWaves + ' — ' + d.count + ' heroes!'); sfx('wave'); }
-    else if (type === 'bolt' || type === 'chips' || type === 'feathers' || type === 'death' || type === 'dummyhit' || type === 'heal' || type === 'healspell') view.addFx(type, d);
-    else if (type === 'gatefall') { if (d.left > 0) { banner('⛩ HERO PORTAL ' + (d.total - d.left) + ' / ' + d.total + ' DESTROYED!'); msg(d.left + ' Hero Portal' + (d.left > 1 ? 's' : '') + ' remain'); } view.addFx('death', { x: d.x + 0.5, z: d.z + 0.5, kind: 'knight' }); }
-    else if (type === 'over') showEnd(d.win);
+    else if (type === 'wave') { banner('⚔ WAVE ' + d.wave + ' / ' + s.totalWaves + ' — ' + d.count + ' heroes!'); if (!d.early) sfx('wave'); }
+    else if (type === 'bolt' || type === 'chips' || type === 'death' || type === 'recruit' || type === 'levelup') { const n = { bolt: 'bolt', death: 'kill', recruit: 'recruit', levelup: 'levelup', chips: d.gold ? 'digGold' : 'dig' }[type]; sfx(n); if (type !== 'recruit' && type !== 'levelup') view.addFx(type, d); }
+    else if (type === 'chips' || type === 'feathers' || type === 'death' || type === 'dummyhit' || type === 'heal' || type === 'healspell') view.addFx(type, d);
+    else if (type === 'gatefall') { sfx('gatefall'); if (d.left > 0) { banner('⛩ HERO PORTAL ' + (d.total - d.left) + ' / ' + d.total + ' DESTROYED!'); msg(d.left + ' Hero Portal' + (d.left > 1 ? 's' : '') + ' remain'); } view.addFx('death', { x: d.x + 0.5, z: d.z + 0.5, kind: 'knight' }); }
+    else if (type === 'over') { sfx(d.win ? 'win' : 'lose'); showEnd(d.win); }
   });
 }
 function showEnd(win) {
@@ -219,7 +208,7 @@ $('rotR').onclick = () => view.rotate(1);
 $('zoomIn').onclick = () => view.zoomBy(1.25);
 $('zoomOut').onclick = () => view.zoomBy(0.8);
 $('nextWave').onclick = () => sim && sim.launchWave();
-// ---------------------------------------------------------------- ?v=36 gothic Court menus
+// ---------------------------------------------------------------- ?v=37 gothic Court menus
 function syncSoundBtns() {
   const label = muted ? 'SOUND: OFF' : 'SOUND: ON';
   if ($('muteBtn')) $('muteBtn').textContent = label;
@@ -252,7 +241,7 @@ function goTitle() {
 }
 let newConfirmTimer = 0, newConfirmArmed = false;
 function resetNewConfirm() { newConfirmArmed = false; clearTimeout(newConfirmTimer); if ($('menuNewBtn')) $('menuNewBtn').textContent = 'NEW GAME'; }
-function toggleMute() { muted = !muted; syncSoundBtns(); }
+function toggleMute() { muted = !muted; SFX.setMuted(muted); syncSoundBtns(); if (!muted) SFX.play('ui'); }
 
 $('menuBtn').onclick = openPause;
 $('resumeBtn').onclick = () => { $('menu').classList.add('hidden'); if (sim && !sim.over) paused = false; };
@@ -365,13 +354,14 @@ function tap(px, py) {
     if (held) {
       if (sim.drop(held, tl.x, tl.z)) {
         view.showTapRipple(tl.x, tl.z, 0xffe094, false);
+        sfx(held.kind === 'nib' ? 'dropTask' : 'drop');
         held = null; updateHint();
       }
       return;
     }
     const u = sim.unitAt(gx, gz, 0.95);
     if (u && u.team === 'ally') {
-      held = u; u.held = true; if (u.state === 'sleep') u.state = 'idle'; u.path = null; u.job = null; u.slot = null; selectedId = u.id;
+      sfx('pickup'); held = u; u.held = true; if (u.state === 'sleep') u.state = 'idle'; u.path = null; u.job = null; u.slot = null; selectedId = u.id;
       view.showTapRipple(Math.floor(u.x), Math.floor(u.z), 0xffe094, false);
       updateHint();
     } else if (u) msg('You can only pick up your own creatures');

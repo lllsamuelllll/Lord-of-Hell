@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=36';
-import { glowSprite } from './hero-common.js?v=36';
-import { M as LM, makeFlame } from './landmarks.js?v=36';
+import { bevelBox, bevelShape, taperBox, cone, add, sculptMat, SM } from '../sculpt-kit.js?v=37';
+import { glowSprite } from './hero-common.js?v=37';
+import { M as LM, makeFlame } from './landmarks.js?v=37';
 
 // ---------------------------------------------------------------------------
-// Lord of Hell — Batch 3 (?v=36): Furnished Dungeon Rooms + Build Scaffold
+// Lord of Hell — Batch 3 (?v=37): Furnished Dungeon Rooms + Build Scaffold
 // Same chunky beveled-boxy + PS2/PSP style as the approved monsters, heroes and landmarks.
 // Convention: +Y up, floor top at y = 0, front faces +Z. 1 tile = 1.6 units.
 // Each room kit is 2x2 tiles (~3.2 units) and returns { group, update(t), lights }.
