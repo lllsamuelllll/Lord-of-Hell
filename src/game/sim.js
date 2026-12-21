@@ -293,7 +293,7 @@ export class Sim {
     for (let z = cz0; z <= cz1; z++) if (this.tiles[idx(this.heart.x, z)] === ROCK || this.tiles[idx(this.heart.x, z)] === DUG) set(this.heart.x, z, OWN);
 
     const ghp = Math.round(cfg.gateHp * HP_MULT);
-    this.gates = (cfg.gates || [cfg.gate]).map((g, i) => ({ id: i, x: g.x, z: g.z, hp: ghp, maxHp: ghp, dead: false }));
+    this.gates = (cfg.gates || [cfg.gate]).map((g, i) => ({ id: i, x: g.x, z: g.z, hp: ghp, maxHp: ghp, dead: false, triggers: [0.75, 0.5, 0.25], lastTriggerAt: -999 }));
     for (const g of this.gates) {
       for (let z = g.z - 1; z <= g.z + 1; z++) for (let x = g.x - 1; x <= g.x + 1; x++) if (x > 0 && x < N - 1 && z > 0 && z < N - 1) set(x, z, DUG);
       set(g.x, g.z, GATE);
@@ -649,22 +649,34 @@ export class Sim {
     if (this.gates.every((g) => g.dead) && !this.over) { this.over = 'win'; this.emit('over', { win: true }); }
   }
 
+  spawnNextWave(gateOverride = null, reason = null) {
+    const cfg = this.levelCfg;
+    if (this.over || this.wave >= cfg.waves.length) return false;
+    this.wave++;
+    const comp = cfg.waves[this.wave - 1];
+    this.heroLevel = cfg.heroLevels[this.wave - 1] || 1;
+    const live = this.gates.filter((g) => !g.dead);
+    const G = (gateOverride && !gateOverride.dead) ? gateOverride : (live.length ? live[this.wave % live.length] : this.gates[0]);
+    comp.forEach((k, i) => {
+      const sx = Math.max(1, Math.min(N - 2, G.x + (i % 3) - 1));
+      const sz = Math.max(1, Math.min(N - 2, G.z + 1 + Math.floor(i / 3)));
+      this.spawn(k, sx, this.walkable(sx, sz) ? sz : G.z + 1, 'hero');
+    });
+    this.nextWaveAt = this.time + cfg.raidGap;
+    this.warned = false;
+    if (reason === 'gate') {
+      this.pop(G.x + 0.5, G.z + 0.5, 'DEFENDERS!', '#ff9a5a', 2.9);
+      this.emit('msg', { text: 'Hero Gate under attack! Wave ' + this.wave + ' deploys early to defend!' });
+    }
+    this.emit('wave', { wave: this.wave, count: comp.length, early: reason === 'gate' });
+    return true;
+  }
+
   updateWaves() {
     const cfg = this.levelCfg;
     if (this.wave >= cfg.waves.length) return;
     if (this.time >= this.nextWaveAt) {
-      this.wave++;
-      const comp = cfg.waves[this.wave - 1];
-      this.heroLevel = cfg.heroLevels[this.wave - 1] || 1;
-      const live = this.gates.filter((g) => !g.dead);
-      const G = live.length ? live[this.wave % live.length] : this.gates[0];
-      comp.forEach((k, i) => {
-        const sx = Math.max(1, Math.min(N - 2, G.x + (i % 3) - 1));
-        const sz = Math.max(1, Math.min(N - 2, G.z + 1 + Math.floor(i / 3)));
-        this.spawn(k, sx, this.walkable(sx, sz) ? sz : G.z + 1, 'hero');
-      });
-      this.nextWaveAt = this.time + cfg.raidGap;
-      this.emit('wave', { wave: this.wave, count: comp.length });
+      this.spawnNextWave();
     } else if (!this.warned && this.nextWaveAt - this.time < 20) {
       this.warned = true; this.emit('msg', { text: 'Heroes gather at the gate — wave ' + (this.wave + 1) + ' in 20s!' });
     }
@@ -679,13 +691,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=34 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=35 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=34) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=35) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
@@ -747,6 +759,13 @@ export class Sim {
         this.tiles[idx(g.x, g.z)] = DUG; this.touch();
         const left = this.gatesAlive;
         this.emit('gatefall', { id: g.id, x: g.x, z: g.z, left, total: this.gates.length });
+      } else if (g.triggers && g.triggers.length && this.wave < this.levelCfg.waves.length) {
+        const pct = g.hp / g.maxHp;
+        if (pct <= g.triggers[0] && this.time - (g.lastTriggerAt ?? -999) >= 8) {
+          g.triggers.shift();
+          g.lastTriggerAt = this.time;
+          this.spawnNextWave(g, 'gate');
+        }
       }
       return;
     }
@@ -1233,7 +1252,7 @@ export class Sim {
   serialize() {
     const r3 = (a) => Array.from(a).map((v) => +(+v).toFixed(3));
     return JSON.stringify({
-      v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, gates: this.gates.map((g) => ({ id: g.id, hp: g.hp, dead: g.dead })), wave: this.wave, nextWaveAt: this.nextWaveAt,
+      v: 1, level: this.level, time: this.time, gold: this.gold, heartHp: this.heartHp, gateHp: this.gateHp, gates: this.gates.map((g) => ({ id: g.id, hp: g.hp, dead: g.dead, triggers: g.triggers || [] })), wave: this.wave, nextWaveAt: this.nextWaveAt,
       tiles: Array.from(this.tiles), reinforced: Array.from(this.reinforced), mark: Array.from(this.mark), claimMark: Array.from(this.claimMark), room: this.room, built: Array.from(this.built),
       work: r3(this.work), goldPile: Array.from(this.goldPile), goldValue: Array.from(this.goldValue), bedOwner: Array.from(this.bedOwner),
       mana: +((this.mana || 0).toFixed(2)),
@@ -1246,7 +1265,7 @@ export class Sim {
     this.newGame(d.level || 1);
     for (const k of ['time', 'gold', 'heartHp', 'wave', 'nextWaveAt', 'nibCost', 'portalTimer', 'nextId', 'over', 'mana']) if (d[k] !== undefined) this[k] = d[k];
     this.recruitCount = d.recruitCount || 0;
-    if (Array.isArray(d.gates)) d.gates.forEach((sg, i) => { const g = this.gates[i]; if (g) { g.hp = sg.hp; g.dead = !!sg.dead; } });
+    if (Array.isArray(d.gates)) d.gates.forEach((sg, i) => { const g = this.gates[i]; if (g) { g.hp = sg.hp; g.dead = !!sg.dead; g.triggers = Array.isArray(sg.triggers) ? sg.triggers.slice() : [0.75, 0.5, 0.25].filter((t) => t < (g.hp / g.maxHp)); } });
     else if (d.gateHp !== undefined) this.gateHp = d.gateHp; // pre-v29 save: single gate
     this.tiles = Uint8Array.from(d.tiles);
     this.reinforced = Uint8Array.from(d.reinforced || new Array(N * N).fill(0));
