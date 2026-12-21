@@ -1,24 +1,24 @@
-// Lord of Hell — playable 3D renderer (?v=39 Infernal Citadel).
+// Lord of Hell — playable 3D renderer (?v=40 Infernal Citadel).
 // Rich procedural gothic textures, cutaway lowered-walls top-down mode, bright gold veins,
 // cozy 3x3 Den with hearth & tucked-under-the-sheet sleeping animation, tap ripples.
 import * as THREE from '../../vendor/three.module.min.js';
-import { buildEnvironment } from '../environment.js?v=39';
-import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=39';
-import { createChamferedBoxGeometry } from '../voxel-kit.js?v=39';
-import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=39';
-import { createBuildScaffold } from '../models/rooms.js?v=39';
-import { glowSprite } from '../models/hero-common.js?v=39';
-import { createModel as createNib } from '../models/nib.js?v=39';
-import { createModel as createGoblin } from '../models/goblin.js?v=39';
-import { createModel as createSkeleton } from '../models/skeleton.js?v=39';
-import { createModel as createLizard } from '../models/cave-lizard.js?v=39';
-import { createModel as createWisp } from '../models/wisp.js?v=39';
-import { createModel as createWarlock } from '../models/warlock.js?v=39';
-import { createModel as createGnasher } from '../models/gnasher.js?v=39';
-import { createModel as createScout } from '../models/scout.js?v=39';
-import { createModel as createKnight } from '../models/knight.js?v=39';
-import { createModel as createMarshal } from '../models/marshal.js?v=39';
-import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=39';
+import { buildEnvironment } from '../environment.js?v=40';
+import { bevelBox, sculptMat, SM } from '../sculpt-kit.js?v=40';
+import { createChamferedBoxGeometry } from '../voxel-kit.js?v=40';
+import { M as LM, createDungeonHeart, createCreaturePortal, createHeroPortal } from '../models/landmarks.js?v=40';
+import { createBuildScaffold } from '../models/rooms.js?v=40';
+import { glowSprite } from '../models/hero-common.js?v=40';
+import { createModel as createNib } from '../models/nib.js?v=40';
+import { createModel as createGoblin } from '../models/goblin.js?v=40';
+import { createModel as createSkeleton } from '../models/skeleton.js?v=40';
+import { createModel as createLizard } from '../models/cave-lizard.js?v=40';
+import { createModel as createWisp } from '../models/wisp.js?v=40';
+import { createModel as createWarlock } from '../models/warlock.js?v=40';
+import { createModel as createGnasher } from '../models/gnasher.js?v=40';
+import { createModel as createScout } from '../models/scout.js?v=40';
+import { createModel as createKnight } from '../models/knight.js?v=40';
+import { createModel as createMarshal } from '../models/marshal.js?v=40';
+import { N, TILE, ROCK, GOLD, DUG, OWN, HEART, PORTAL, GATE, BEDROCK, KINDS, ROOM_NAME } from './sim.js?v=40';
 
 const MAKERS = { nib: createNib, goblin: createGoblin, skeleton: createSkeleton, lizard: createLizard, wisp: createWisp, warlock: createWarlock, gnasher: createGnasher, scout: createScout, knight: createKnight, marshal: createMarshal };
 const SCALE = { nib: 0.72, goblin: 0.78, skeleton: 0.8, lizard: 0.78, wisp: 0.7, warlock: 0.74, gnasher: 0.8, scout: 0.8, knight: 0.82, marshal: 0.8 };
@@ -100,7 +100,7 @@ function buildTextures() {
   };
   const pair = () => [mkCanvas(S), mkCanvas(S)];
 
-  // 1. CLAIMED FLOOR (?v=39 Option A — Infernal Citadel) — one beveled obsidian-slate flagstone per tile,
+  // 1. CLAIMED FLOOR (?v=40 Option A — Infernal Citadel) — one beveled obsidian-slate flagstone per tile,
   //    hairline cracks, recessed border groove and subtle antique-bronze corner filigree (+ roughness map so bronze glints).
   const [cf, cb] = pair(); const cr = mkCanvas(S);
   {
@@ -173,7 +173,7 @@ function buildTextures() {
     }
   }
 
-  // 2. UNCLAIMED DUG FLOOR (?v=39) — compacted dark volcanic earth, shale gravel and scattered stone shards
+  // 2. UNCLAIMED DUG FLOOR (?v=40) — compacted dark volcanic earth, shale gravel and scattered stone shards
   const [df, db] = pair();
   {
     const g = df.getContext('2d'), b = db.getContext('2d');
@@ -206,7 +206,7 @@ function buildTextures() {
     grain(g, b, 4043, 9000, 0.2);
   }
 
-  // 3. UNCLAIMED VOLCANIC SHALE ROCK (?v=39) — layered dark shale strata ledges, deep ember undertones
+  // 3. UNCLAIMED VOLCANIC SHALE ROCK (?v=40) — layered dark shale strata ledges, deep ember undertones
   const shaleLayers = (g, b, e, seed) => {
     g.fillStyle = '#16141a'; g.fillRect(0, 0, S, S);
     b.fillStyle = '#5a5a5a'; b.fillRect(0, 0, S, S);
@@ -258,7 +258,7 @@ function buildTextures() {
     grain(g, b, 5051, 7000, 0.18);
   }
 
-  // 4. CLAIMED GOTHIC WALL (?v=39) — dark ashlar masonry with a carved pointed-arch relief, plinth & cornice
+  // 4. CLAIMED GOTHIC WALL (?v=40) — dark ashlar masonry with a carved pointed-arch relief, plinth & cornice
   const [bf, bb] = pair();
   {
     const g = bf.getContext('2d'), b = bb.getContext('2d');
@@ -309,106 +309,164 @@ function buildTextures() {
     grain(g, b, 6071, 6000, 0.15);
   }
 
-  // 5. GOLD VEIN WALL — dark gothic basalt shale embedded with crisp angular metallic gold ore seams & faceted nuggets
+  // 5. GOLD VEIN WALL — dirty excavated basalt with jagged raw gold cracks, ochre dust, soot grime & tarnished ore pockets
   const [gf, gb] = pair(); const ge = mkCanvas(S);
   {
     const g = gf.getContext('2d'), b = gb.getContext('2d'), e = ge.getContext('2d');
     const lines = shaleLayers(g, b, e, 9091); // match regular dungeon rock shale strata family
-    grain(g, b, 5053, 6500, 0.18);
-    const rnd = rngFor(3307);
+    grain(g, b, 5053, 6500, 0.22);
+    const rnd = rngFor(3311);
 
-    // Helper: crisp angular ore vein nestled inside a dark rock fracture crevice
+    // Broad dusty brown/ochre mineral staining baked into rock crevices
+    for (let k = 0; k < 55; k++) {
+      const x = rnd() * S, y = rnd() * S, rx = 18 + rnd() * 48, ry = 10 + rnd() * 28;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(92,62,28,0.18)' : 'rgba(58,40,22,0.22)';
+      g.beginPath(); g.ellipse(x, y, rx, ry, rnd() * 2, 0, 7); g.fill();
+    }
+    // Dark damp soot / excavation grime streaks running down the face
+    for (let k = 0; k < 18; k++) {
+      const x = 20 + rnd() * (S - 40), y0 = rnd() * S * 0.55, len = 40 + rnd() * 110, w = 3 + rnd() * 7;
+      const gr = g.createLinearGradient(x, y0, x + (rnd() - 0.5) * 18, y0 + len);
+      gr.addColorStop(0, 'rgba(8,6,8,0.0)');
+      gr.addColorStop(0.25, 'rgba(12,9,8,0.42)');
+      gr.addColorStop(1, 'rgba(8,6,6,0.08)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(x - w * 0.5, y0);
+      g.lineTo(x + w * 0.5, y0);
+      g.lineTo(x + w * 0.2 + (rnd() - 0.5) * 10, y0 + len);
+      g.lineTo(x - w * 0.35 + (rnd() - 0.5) * 8, y0 + len);
+      g.closePath(); g.fill();
+      b.fillStyle = '#3a3a3a'; b.fillRect(x - 1, y0, 2, len * 0.85);
+    }
+    // Gritty mineral speckles / chipped earthen dust
+    for (let k = 0; k < 2200; k++) {
+      const x = rnd() * S, y = rnd() * S, s = 1 + rnd() * 2.4;
+      const v = rnd();
+      g.fillStyle = v > 0.66 ? 'rgba(110,78,36,0.45)' : v > 0.33 ? 'rgba(28,20,14,0.55)' : 'rgba(70,52,30,0.35)';
+      g.fillRect(x, y, s, s * (0.6 + rnd() * 0.8));
+      if (rnd() > 0.7) { b.fillStyle = '#909090'; b.fillRect(x, y, s, s); }
+    }
+
+    // Helper: jagged broken raw mineral crack (not a neat polished seam)
     const vein = (pts, w) => {
       const trace = (ctx) => { ctx.beginPath(); pts.forEach(([px, py], k) => k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); };
       g.lineCap = 'butt'; g.lineJoin = 'miter';
       e.lineCap = 'butt'; e.lineJoin = 'miter';
       b.lineCap = 'butt'; b.lineJoin = 'miter';
+      // Dusty ochre dirt halo around the fracture before the ore shows
+      g.strokeStyle = 'rgba(86,58,26,0.55)'; g.lineWidth = w + 9; trace(g); g.stroke();
+      g.strokeStyle = 'rgba(42,28,14,0.5)'; g.lineWidth = w + 6; trace(g); g.stroke();
       // Deep rock fracture rim
-      g.strokeStyle = '#141118'; g.lineWidth = w + 5; trace(g); g.stroke();
-      b.strokeStyle = '#202020'; b.lineWidth = w + 5; trace(b); b.stroke();
-      // Deep bronze crevice shadow
-      g.strokeStyle = '#6b4308'; g.lineWidth = w + 1.2; trace(g); g.stroke();
-      // Rich mid-gold metallic core
-      g.strokeStyle = '#e8a825'; g.lineWidth = Math.max(1.8, w * 0.62); trace(g); g.stroke();
-      // Crisp specular highlight glints along fracture segments
-      g.strokeStyle = '#fff2a8'; g.lineWidth = Math.max(1, w * 0.24);
+      g.strokeStyle = '#121014'; g.lineWidth = w + 4; trace(g); g.stroke();
+      b.strokeStyle = '#1a1a1a'; b.lineWidth = w + 4; trace(b); b.stroke();
+      // Tarnished bronze crevice (dirtier than polished gold)
+      g.strokeStyle = '#5a3a0a'; g.lineWidth = w + 0.8; trace(g); g.stroke();
+      // Raw amber-gold core (still readable, less neon)
+      g.strokeStyle = '#c9921c'; g.lineWidth = Math.max(1.6, w * 0.55); trace(g); g.stroke();
+      // Sparse dull specular glints (broken, not continuous neat highlights)
+      g.strokeStyle = '#e8c878'; g.lineWidth = Math.max(1, w * 0.18);
       for (let k = 0; k < pts.length - 1; k++) {
-        if ((k + Math.floor(rnd() * 2)) % 2 === 0) {
-          g.beginPath(); g.moveTo(pts[k][0], pts[k][1] - 0.5); g.lineTo(pts[k + 1][0], pts[k + 1][1] - 0.5); g.stroke();
+        if (rnd() > 0.55) {
+          const t0 = 0.15 + rnd() * 0.4, t1 = t0 + 0.15 + rnd() * 0.25;
+          const x0 = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t0;
+          const y0 = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t0;
+          const x1 = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * Math.min(1, t1);
+          const y1 = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * Math.min(1, t1);
+          g.beginPath(); g.moveTo(x0, y0 - 0.4); g.lineTo(x1, y1 - 0.4); g.stroke();
         }
       }
-      // Warm metallic emissive strictly on the gold core
-      e.strokeStyle = '#7c520a'; e.lineWidth = Math.max(2, w * 0.6); trace(e); e.stroke();
-      // Raised crystalline bump ridge
-      b.strokeStyle = '#e8e8e8'; b.lineWidth = Math.max(2, w * 0.7); trace(b); b.stroke();
+      // Restrained warm emissive on the raw ore core
+      e.strokeStyle = '#5a3c08'; e.lineWidth = Math.max(1.5, w * 0.5); trace(e); e.stroke();
+      b.strokeStyle = '#c8c8c8'; b.lineWidth = Math.max(1.5, w * 0.55); trace(b); b.stroke();
+      // Chip gaps / broken segments: blot out short stretches with rock dirt so veins look fractured
+      for (let k = 0; k < pts.length - 1; k++) {
+        if (rnd() > 0.72) {
+          const mx = (pts[k][0] + pts[k + 1][0]) * 0.5, my = (pts[k][1] + pts[k + 1][1]) * 0.5;
+          g.fillStyle = 'rgba(28,22,18,0.85)'; g.fillRect(mx - 4, my - 3, 8 + rnd() * 6, 5 + rnd() * 4);
+          e.fillStyle = '#000000'; e.fillRect(mx - 3, my - 2, 6, 4);
+        }
+      }
     };
 
-    // 3 crisp jagged ore seams tucked cleanly into strata fracture partings
+    // 3 irregular jagged raw ore cracks following strata (with extra jitter / breaks)
     const picked = [1, 4, 8].filter((idx) => idx < lines.length);
     for (const idx of picked) {
       const [ly, h, tilt] = lines[idx];
-      const sx = 18 + rnd() * 75, ex = Math.min(S - 16, sx + 210 + rnd() * 190);
+      const sx = 14 + rnd() * 80, ex = Math.min(S - 14, sx + 180 + rnd() * 200);
       const pts = [];
-      for (let x = sx; x <= ex; x += 22) {
-        pts.push([x, ly + h - 4 + tilt * (x / S) + (rnd() - 0.5) * 6]);
+      for (let x = sx; x <= ex; x += 16 + rnd() * 14) {
+        pts.push([x, ly + h - 4 + tilt * (x / S) + (rnd() - 0.5) * 14]);
       }
-      vein(pts, 4.6 + rnd() * 2.2);
+      vein(pts, 4.2 + rnd() * 2.4);
     }
 
-    // 2 short diagonal micro-fractures branching from strata
-    for (let k = 0; k < 2; k++) {
-      let x = 70 + rnd() * (S - 140), y = 60 + rnd() * (S - 160);
+    // 3 short broken diagonal raw fractures
+    for (let k = 0; k < 3; k++) {
+      let x = 60 + rnd() * (S - 120), y = 50 + rnd() * (S - 140);
       const dir = rnd() > 0.5 ? 1 : -1;
       const pts = [[x, y]];
-      for (let s = 0; s < 4; s++) {
-        x += dir * (20 + rnd() * 22);
-        y += 18 + rnd() * 20;
-        pts.push([x, y]);
+      for (let s = 0; s < 3 + Math.floor(rnd() * 2); s++) {
+        x += dir * (14 + rnd() * 28);
+        y += 12 + rnd() * 26;
+        pts.push([x + (rnd() - 0.5) * 10, y]);
       }
-      vein(pts, 3.4 + rnd() * 1.6);
+      vein(pts, 2.8 + rnd() * 1.8);
     }
 
-    // 10 crisp, flat-faceted metallic gold ore pockets embedded in dark stone sockets
-    for (let k = 0; k < 10; k++) {
+    // 9 dirt-caked, flat-faceted raw gold ore pockets in filthy stone sockets
+    for (let k = 0; k < 9; k++) {
       const x = 40 + rnd() * (S - 80);
       const y = 40 + rnd() * (S - 80);
-      const r = 10 + rnd() * 12;
+      const r = 9 + rnd() * 12;
       const n = 5 + Math.floor(rnd() * 2);
       const pts = [];
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.35;
-        const rr = r * (0.72 + rnd() * 0.36);
-        pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.82]);
+        const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.45;
+        const rr = r * (0.65 + rnd() * 0.42);
+        pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8]);
       }
       const poly = (ctx, dx = 0, dy = 0) => {
         ctx.beginPath();
         pts.forEach(([px, py], i) => i ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy));
         ctx.closePath();
       };
-      // Dark stone socket rim so each nugget reads as embedded in rock
-      g.fillStyle = '#17141a'; g.strokeStyle = '#17141a'; g.lineWidth = 4.5;
-      poly(g, 1.5, 2.0); g.fill(); g.stroke();
-      b.strokeStyle = '#1c1c1c'; b.lineWidth = 4; poly(b); b.stroke();
+      // Filthy earthen dust collar around the socket
+      g.fillStyle = 'rgba(78,52,24,0.55)'; poly(g, 3, 4); g.fill();
+      g.fillStyle = 'rgba(36,26,16,0.7)'; poly(g, 2, 2.5); g.fill();
+      // Dark stone socket rim
+      g.fillStyle = '#141118'; g.strokeStyle = '#141118'; g.lineWidth = 5;
+      poly(g, 1.2, 1.8); g.fill(); g.stroke();
+      b.strokeStyle = '#181818'; b.lineWidth = 4; poly(b); b.stroke();
 
-      // Flat-faceted crystalline gold triangles (no blurry radial gradients)
-      const cx = x - r * 0.12, cy = y - r * 0.14;
+      // Flat-faceted tarnished raw gold (earthier, less neon)
+      const cx = x - r * 0.1, cy = y - r * 0.12;
       for (let i = 0; i < n; i++) {
         const p1 = pts[i], p2 = pts[(i + 1) % n];
-        // Facet lighting based on normal direction toward top-left key light
         const mx = (p1[0] + p2[0]) * 0.5 - cx, my = (p1[1] + p2[1]) * 0.5 - cy;
         const dot = (-mx * 0.7 - my * 0.7) / (Math.hypot(mx, my) || 1);
-        g.fillStyle = dot > 0.38 ? '#fff2a8' : dot > -0.15 ? '#e8a825' : '#6b4308';
+        g.fillStyle = dot > 0.42 ? '#e8c878' : dot > -0.1 ? '#c9921c' : '#5a3a0a';
         g.beginPath(); g.moveTo(cx, cy); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.closePath(); g.fill();
       }
-      // Crisp dark bronze facet crease lines
-      g.strokeStyle = 'rgba(42,24,4,0.75)'; g.lineWidth = 1.1; poly(g); g.stroke();
-      // Warm metallic glint emissive & raised bump on nugget
-      e.fillStyle = '#8a5a0c'; poly(e); e.fill();
-      b.fillStyle = '#f2f2f2'; poly(b); b.fill();
+      // Dirt smudges across some facets
+      g.fillStyle = 'rgba(48,32,14,0.35)';
+      for (let i = 0; i < 3; i++) {
+        g.fillRect(x - r * 0.4 + rnd() * r * 0.8, y - r * 0.35 + rnd() * r * 0.7, 2 + rnd() * 5, 1.5 + rnd() * 3);
+      }
+      g.strokeStyle = 'rgba(28,16,4,0.7)'; g.lineWidth = 1.1; poly(g); g.stroke();
+      e.fillStyle = '#5a3c08'; poly(e); e.fill();
+      b.fillStyle = '#d8d8d8'; poly(b); b.fill();
+    }
+
+    // Extra loose rock chips / rubble grit on top of seams for excavated feel
+    for (let k = 0; k < 80; k++) {
+      const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 5;
+      g.fillStyle = rnd() > 0.5 ? 'rgba(22,16,12,0.6)' : 'rgba(64,48,28,0.45)';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y + r * 0.3); g.lineTo(x + r * 0.2, y + r); g.closePath(); g.fill();
     }
   }
 
-  // 6. DEN / LAIR (?v=39) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
+  // 6. DEN / LAIR (?v=40) — continuous deep crimson velvet rug (trim is 3D geometry on the room perimeter only)
   const [dnf, dnb] = pair();
   {
     const g = dnf.getContext('2d'), b = dnb.getContext('2d');
@@ -420,7 +478,7 @@ function buildTextures() {
     b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 6b. LIBRARY (?v=39) — seamless dark indigo/plum arcane carpet with faint sigil weave
+  // 6b. LIBRARY (?v=40) — seamless dark indigo/plum arcane carpet with faint sigil weave
   const [lbf, lbb] = pair();
   {
     const g = lbf.getContext('2d'), b = lbb.getContext('2d');
@@ -434,7 +492,7 @@ function buildTextures() {
     b.fillStyle = '#c0c0c0'; b.fillRect(0, 0, S, S);
   }
 
-  // 7. HATCHERY (?v=39) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
+  // 7. HATCHERY (?v=40) — continuous dark cavern soil with loose straw (timber curb is 3D geometry on the room perimeter only)
   const [hf, hb] = pair();
   {
     const g = hf.getContext('2d'), b = hb.getContext('2d');
@@ -461,7 +519,7 @@ function buildTextures() {
     grain(g, b, 909, 6000, 0.18);
   }
 
-  // 8. TRAINING ROOM (?v=39) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
+  // 8. TRAINING ROOM (?v=40) — seamless dark charcoal battle stone (the bronze ring is one 3D piece per room)
   const [tf, tb] = pair();
   {
     const g = tf.getContext('2d'), b = tb.getContext('2d');
@@ -481,7 +539,7 @@ function buildTextures() {
     grain(g, b, 616, 6500, 0.14);
   }
 
-  // 9. VAULT / TREASURY (?v=39) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
+  // 9. VAULT / TREASURY (?v=40) — seamless glossy dark obsidian slabs with subtle inlaid gold coin recesses
   const [vf, vb] = pair();
   {
     const g = vf.getContext('2d'), b = vb.getContext('2d');
@@ -506,7 +564,7 @@ function buildTextures() {
     grain(g, b, 717, 4000, 0.08);
   }
 
-  // 10. DARK SHRINE / INFIRMARY (?v=39 Option A) — dark obsidian ritual stone slabs with subtle crimson-ember seams
+  // 10. DARK SHRINE / INFIRMARY (?v=40 Option A) — dark obsidian ritual stone slabs with subtle crimson-ember seams
   const [shf, shb] = pair();
   {
     const g = shf.getContext('2d'), b = shb.getContext('2d');
@@ -529,7 +587,7 @@ function buildTextures() {
     grain(g, b, 3002, 5000, 0.14);
   }
 
-  // 11. DARK SHRINE GLOWING CRIMSON RUNE RING (?v=39 Option A)
+  // 11. DARK SHRINE GLOWING CRIMSON RUNE RING (?v=40 Option A)
   const srC = mkCanvas();
   {
     const g = srC.getContext('2d');
@@ -557,7 +615,7 @@ function buildTextures() {
     }
   }
 
-  // 12. BEDROCK (?v=39 Option A) — dark metallic iron-obsidian basalt with sharp specular facets
+  // 12. BEDROCK (?v=40 Option A) — dark metallic iron-obsidian basalt with sharp specular facets
   const [bdf, bdb] = pair();
   {
     const g = bdf.getContext('2d'), b = bdb.getContext('2d');
@@ -589,7 +647,7 @@ function buildTextures() {
     grain(g, b, 3011, 5500, 0.16);
   }
 
-  // 13. REINFORCED GOTHIC WALL (?v=39 Option A) — dark stone with carved gothic pointed arch, riveted iron braces & brass filigree
+  // 13. REINFORCED GOTHIC WALL (?v=40 Option A) — dark stone with carved gothic pointed arch, riveted iron braces & brass filigree
   const [rwf, rwb] = pair();
   {
     const g = rwf.getContext('2d'), b = rwb.getContext('2d');
@@ -768,10 +826,10 @@ export class Renderer3D {
     this.goldNuggetGeo.userData._shared = true;
     this.goldNuggetMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      metalness: 0.88,
-      roughness: 0.20,
-      emissive: 0x5c3a04,
-      emissiveIntensity: 0.48,
+      metalness: 0.74,
+      roughness: 0.46,
+      emissive: 0x3a2400,
+      emissiveIntensity: 0.30,
       flatShading: true,
     });
     this.goldNuggetMat.userData._shared = true;
@@ -1029,7 +1087,7 @@ export class Renderer3D {
     });
     if (rock) buckets.rock.forEach((i, k) => rock.setColorAt(k, new THREE.Color(sim.tiles[i] === BEDROCK ? 0x4a4052 : rockPal[Math.floor(hash(i * 3.1) * rockPal.length)])));
 
-    // --- OPTION A IMPENETRABLE BEDROCK MONOLITHS (?v=39)
+    // --- OPTION A IMPENETRABLE BEDROCK MONOLITHS (?v=40)
     if (buckets.bedrock.length) {
       const bedMat = new THREE.MeshStandardMaterial({
         color: 0xb6c0d4,
@@ -1072,7 +1130,7 @@ export class Renderer3D {
       }
     }
 
-    // --- OPTION A REINFORCED GOTHIC IRON-CLAD WALLS (?v=39)
+    // --- OPTION A REINFORCED GOTHIC IRON-CLAD WALLS (?v=40)
     if (buckets.reinforced.length) {
       const rwMat = new THREE.MeshStandardMaterial({
         color: 0xd8dce6,
@@ -1182,15 +1240,15 @@ export class Renderer3D {
 
     // --- GOLD VEIN ROCK WALLS (dark gothic basalt rock with crisp gold ore seams & chunky faceted 3D gold nuggets)
     const goldRockMat = new THREE.MeshStandardMaterial({
-      color: 0x9a98a6,
+      color: 0x8e8778,
       map: this.tex.goldrock.map,
       bumpMap: this.tex.goldrock.bump,
-      bumpScale: 0.09,
-      emissive: 0xffb820,
+      bumpScale: 0.10,
+      emissive: 0xc48a18,
       emissiveMap: this.tex.goldrock.emissive,
-      emissiveIntensity: 0.46,
-      roughness: 0.82,
-      metalness: 0.18,
+      emissiveIntensity: 0.32,
+      roughness: 0.88,
+      metalness: 0.12,
     });
     const goldWall = mk(this.wallGroup, buckets.goldrock, goldRockMat, (i, d) => {
       const x = i % N, z = Math.floor(i / N);
@@ -1226,7 +1284,7 @@ export class Renderer3D {
 
       // 7 faceted chunky 3D metallic gold ore nuggets per tile (3 embedded on top crown/bevel + up to 4 on exposed side faces)
       // Uses shared flat-shaded geometry & material so rebuilds never leak GPU memory
-      const goldCols = [0xf5c84c, 0xe8a825, 0xffe27a, 0xdca020];
+      const goldCols = [0xd4a02a, 0xc08a18, 0xe0b040, 0xa87814]; // dirtier tarnished amber-gold
       const PER = 7;
       const nug = new THREE.InstancedMesh(this.goldNuggetGeo, this.goldNuggetMat, buckets.goldrock.length * PER);
       nug.castShadow = true; nug.receiveShadow = true;
@@ -1252,7 +1310,7 @@ export class Renderer3D {
           const ang = c * 2.094 + hash(i * 3.7) * Math.PI;
           const rad = c === 0 ? 0.14 + hash(i * 6.1) * 0.16 : 0.36 + hash(i * 6.1 + c) * 0.18;
           const sc = c === 0 ? 0.44 : c === 1 ? 0.34 : 0.28;
-          put(cx + Math.cos(ang) * rad, top + 0.06, cz + Math.sin(ang) * rad, sc * 1.15, sc * 0.85, sc * 0.95);
+          put(cx + Math.cos(ang) * rad, top - 0.02, cz + Math.sin(ang) * rad, sc * 1.12, sc * 0.78, sc * 0.92);
         }
         // Up to 4 chunky protruding ore nuggets embedded into exposed side faces (hidden if buried against solid rock)
         for (let s = 0; s < 4; s++) {
@@ -1263,9 +1321,9 @@ export class Renderer3D {
           const off = (hash(i * 3.1 + s * 1.9) - 0.5) * 0.56;
           const py = 0.65 + hash(i * 4.7 + s * 2.3) * 0.78;
           const sc = 0.36 + hash(i * 8.3 + s) * 0.12;
-          const fx = cx + dx * (TILE * 0.46) + dz * off;
-          const fz = cz + dz * (TILE * 0.46) - dx * off;
-          put(fx, py, fz, sc * (dx ? 0.78 : 1.15), sc * 0.95, sc * (dz ? 0.78 : 1.15));
+          const fx = cx + dx * (TILE * 0.44) + dz * off;
+          const fz = cz + dz * (TILE * 0.44) - dx * off;
+          put(fx, py, fz, sc * (dx ? 0.72 : 1.08), sc * 0.88, sc * (dz ? 0.72 : 1.08));
         }
         while (n < PER) {
           dummy.position.set(cx, -10, cz);
@@ -1324,7 +1382,7 @@ export class Renderer3D {
     addRoomFloor(buckets.shrine, this.tex.shrine, 0.72, 0.16);
 
 
-    // --- ?v=39 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
+    // --- ?v=40 SEAMLESS ROOM DECOR: borders only on outer perimeter edges of connected room tiles
     {
       const isSame = (x, z, type) => {
         if (x < 0 || z < 0 || x >= N || z >= N) return false;
@@ -1409,7 +1467,7 @@ export class Renderer3D {
         addStrip(edges, 0.17, 0.06, 0.012, FY + 0.004, gold, 0.0);
         addCorners([...conv, ...conc], 0.06, 0.2, 0.1, FY, stone);
       }
-      // DARK SHRINE / INFIRMARY (?v=39 Option A) — obsidian stone border + glowing crimson-gold trim on outer perimeter
+      // DARK SHRINE / INFIRMARY (?v=40 Option A) — obsidian stone border + glowing crimson-gold trim on outer perimeter
       if (buckets.shrine.length) {
         const stone = new THREE.MeshStandardMaterial({ color: 0x2a2432, roughness: 0.76, metalness: 0.18 });
         const crimsonGold = new THREE.MeshStandardMaterial({ color: 0xc84b36, emissive: 0x6a1408, emissiveIntensity: 0.5, roughness: 0.38, metalness: 0.65 });
@@ -1419,7 +1477,7 @@ export class Renderer3D {
         addStrip(edges, 0.18, 0.06, 0.014, FY + 0.005, crimsonGold, 0.0);
         addCorners([...conv, ...conc], 0.07, 0.24, 0.12, FY, stone);
       }
-      // LIBRARY (?v=39) — Option A stone border + gold trim on outer perimeter
+      // LIBRARY (?v=40) — Option A stone border + gold trim on outer perimeter
       if (buckets.library.length) {
         const stone = new THREE.MeshStandardMaterial({ color: 0x34303e, roughness: 0.82 });
         const gold = new THREE.MeshStandardMaterial({ color: 0xd9ab45, roughness: 0.36, metalness: 0.78 });
@@ -1538,7 +1596,7 @@ export class Renderer3D {
     };
     if (!this.heartObj) this.heartObj = createDungeonHeart();
     if (!this.portalObj) this.portalObj = createCreaturePortal();
-    // ?v=39 multi Hero Portal pool: one persistent mesh per gate slot, hidden when destroyed
+    // ?v=40 multi Hero Portal pool: one persistent mesh per gate slot, hidden when destroyed
     if (!this.gateObjs) this.gateObjs = [];
     for (let gi = 0; gi < sim.gates.length; gi++) if (!this.gateObjs[gi]) this.gateObjs[gi] = createHeroPortal();
     placeLandmark(this.heartObj, sim.heart.x + 0.5, sim.heart.z + 0.5, 0.64);
@@ -1588,7 +1646,7 @@ export class Renderer3D {
       if (sim.room[i] === 'library' && sim.built[i]) this.makeLibraryTile(this.propGroup, x, z, sim);
     }
 
-    // Option A Dark Shrine / Infirmary centerpiece per connected Shrine group (?v=39)
+    // Option A Dark Shrine / Infirmary centerpiece per connected Shrine group (?v=40)
     for (const grp of sim.roomGroups('shrine')) {
       this.makeShrineGroup(this.propGroup, grp, lightAnchors);
     }
@@ -1679,7 +1737,7 @@ export class Renderer3D {
     cuff.position.set(0, 0.065, -0.23);
     cuff.castShadow = true;
     blanket.add(cuff);
-    // ?v=39 soft rounded quilt mound (hidden when the bed is empty, swells gently over a sleeper)
+    // ?v=40 soft rounded quilt mound (hidden when the bed is empty, swells gently over a sleeper)
     const mound = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 8), blanketMat);
     mound.scale.set(0.70, 0.001, 0.78);
     mound.position.set(0, 0.10, 0.19);
@@ -1717,7 +1775,7 @@ export class Renderer3D {
     return h;
   }
 
-  // ?v=39 LIBRARY props: gothic oak bookshelves on perimeter edges + candlelit arcane lectern at cluster centre.
+  // ?v=40 LIBRARY props: gothic oak bookshelves on perimeter edges + candlelit arcane lectern at cluster centre.
   // Geometries/materials cached once (_shared) so rebuilds never leak GPU memory.
   libKit() {
     if (this._libKit) return this._libKit;
@@ -1951,7 +2009,7 @@ export class Renderer3D {
   makeTorch(dx = 0, dz = 0) {
     const t = new THREE.Group();
     const iron = sculptMat(0x2a2c34, { metalness: 0.75, roughness: 0.45 });
-    // ?v=39 Option A wrought-iron gothic sconce: pointed back plate, bronze boss, angled arm
+    // ?v=40 Option A wrought-iron gothic sconce: pointed back plate, bronze boss, angled arm
     const bronze = sculptMat(0x8a6430, { metalness: 0.8, roughness: 0.4 });
     const plate = bevelBox(dx !== 0 ? 0.04 : 0.22, 0.36, dx !== 0 ? 0.22 : 0.04, iron, 0.012);
     plate.position.set(dx * 0.1, -0.02, dz * 0.1); t.add(plate);
@@ -2049,7 +2107,7 @@ export class Renderer3D {
   }
 
 
-  // ?v=39 Den sleep helpers -------------------------------------------------
+  // ?v=40 Den sleep helpers -------------------------------------------------
   _heldItems(v) {
     // Handheld weapons / shields / staffs / books are the Group nodes 3 levels below each arm pivot
     // (arm pivot -> forearm -> hand -> held item). Hidden while sleeping, restored on waking.
@@ -2201,7 +2259,7 @@ export class Renderer3D {
       v.root.visible = !u.held || u.id === heldId;
 
       if (sleeping) {
-        // ?v=39 Den rest: face-up humanoids anchored by the head on the pillow, flat curled lizard, hovering wisp.
+        // ?v=40 Den rest: face-up humanoids anchored by the head on the pillow, flat curled lizard, hovering wisp.
         const bedTile = u.bed >= 0 ? u.bed : (Math.floor(u.z) * N + Math.floor(u.x));
         const bx = (bedTile % N) + 0.5, bz = Math.floor(bedTile / N) + 0.5;
         sleepingBeds.set(bedTile, u.id);
@@ -2247,7 +2305,7 @@ export class Renderer3D {
       const bl = bed.userData.blanket;
       if (bl) {
         const breath = k > 0.5 ? Math.sin(t * 1.8 + (occupantId || 0)) * 0.08 * k : 0;
-        // ?v=39: low, rounded quilt mound instead of the 2.55x flat-topped brick
+        // ?v=40: low, rounded quilt mound instead of the 2.55x flat-topped brick
         bl.position.y = 0.34 + k * 0.01;
         bl.scale.set(1 + k * 0.03, 1 + k * 0.18, 1 + k * 0.02);
         const md = bed.userData.mound;
