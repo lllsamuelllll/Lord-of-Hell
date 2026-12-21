@@ -81,7 +81,7 @@
     import * as THREE from './vendor/three.module.min.js';
     import { OrbitControls } from './vendor/OrbitControls.js';
     import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-    import { createModel as createNib, preloadNibGlb } from './src/models/nib.js?v=43';
+    import { createModel as createNib, preloadNibGlb } from './src/models/nib.js?v=44';
 
     const params = new URLSearchParams(location.search);
     const isShot = params.get('shot') === '1';
@@ -106,7 +106,10 @@
     scene.environmentIntensity = 0.65;
 
     const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.05, 40);
-    camera.position.set(0.75, 1.05, 2.25);
+    const camPreset = params.get('cam');
+    if (camPreset === 'right') camera.position.set(-2.25, 0.95, 0.55);
+    else if (camPreset === 'back') camera.position.set(-0.65, 1.05, -2.25);
+    else camera.position.set(0.75, 1.05, 2.25);
 
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0.50, 0);
@@ -180,7 +183,7 @@
     function setAction(act) {
       action = act === 'dig' ? 'work' : act;
       for (const b of buttons) b.classList.toggle('active', b.dataset.act === action);
-      document.getElementById('shot-badge').textContent = LABELS[action] || action.toUpperCase();
+      document.getElementById('shot-badge').textContent = params.get('label') || LABELS[action] || action.toUpperCase();
     }
     buttons.forEach((b) => b.addEventListener('click', () => setAction(b.dataset.act)));
     setAction(action);

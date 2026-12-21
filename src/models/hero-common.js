@@ -66,4 +66,4 @@ export function closedFist(parent, glove, gloveLit, gloveDark, s = 1) {
   B(0.03, 0.024, 0.06, glove, 0.007, 0.04, 0.048, 0.012, -0.25, 0, 0.35);
   return f;
 }
-import { bevelBox as bevelBoxI } from '../sculpt-kit.js?v=43';
+import { bevelBox as bevelBoxI } from '../sculpt-kit.js?v=44';
