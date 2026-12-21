@@ -67,7 +67,7 @@ export const LEVELS = [
   },
   {
     level: 4, name: 'Gilded Seam', sub: 'A rich gold vein seals the path to the gate.',
-    gold: 210, gateHp: 850, firstRaid: 160, raidGap: 135,
+    gold: 360, gateHp: 850, firstRaid: 240, raidGap: 155,
     heart: { x: 12, z: 18 }, portal: { x: 12, z: 14 }, gate: { x: 12, z: 2 },
     dugRects: [[7, 10, 17, 11], [9, 5, 15, 6]],
     bedrockRects: [[1, 7, 8, 8], [16, 7, 22, 8]],
@@ -80,7 +80,7 @@ export const LEVELS = [
       ['marshal', 'knight', 'scout'],
       ['marshal', 'knight', 'knight'],
     ],
-    heroLevels: [2, 2, 2, 3, 3, 3],
+    heroLevels: [1, 2, 2, 3, 3, 3],
   },
   {
     level: 5, name: 'Shattered Chasm', sub: 'An ancient bedrock wall splits the dungeon in two.',
@@ -691,13 +691,13 @@ export class Sim {
     this.mana = Math.min(this.maxMana, (this.mana || 0) + rate * dt);
   }
   attractPool() {
-    // ?v=40 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
+    // ?v=41 DK2 room attraction: level unlock + connected room cluster size (4-neighbour), free Den bed checked by caller
     const L = this.level || 1, pool = [];
     if (this.hasConnectedRoom('den', 4)) pool.push('goblin');
     if (this.hasConnectedRoom('train', 4)) pool.push('wisp');
     if (L >= 2 && this.hasConnectedRoom('library', 9)) pool.push('warlock');
     if (L >= 3 && this.hasConnectedRoom('hatchery', 9)) pool.push('lizard');
-    // L4+: Skeleton comes only from Prison conversion (?v=40) — never from the Portal
+    // L4+: Skeleton comes only from Prison conversion (?v=41) — never from the Portal
     if (L >= 5 && this.hasConnectedRoom('train', 9) && this.hasConnectedRoom('hatchery', 9) && this.hasConnectedRoom('shrine', 4)) pool.push('gnasher');
     return pool;
   }
